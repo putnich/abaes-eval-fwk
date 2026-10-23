@@ -97,6 +97,14 @@ def _resolve_pool_submissions(
     return [s for s in pool if s.criterion.name == "holistic"], "holistic"
 
 
+def _same_question(pool: list[HumanAssessment], question_id: str) -> set[int] | None:
+    """Indices of pool entries answering `question_id`, or None to keep the whole pool. A question with no calibration answers, as in an unseen-questions split, keeps every entry."""
+    if not question_id:
+        return None
+    keep = {i for i, s in enumerate(pool) if s.submission.question_id == question_id}
+    return keep or None
+
+
 def _scale_for(rubric: Rubric, criterion_name: str) -> Scale:
     return (
         rubric.total_score_range() if criterion_name == "holistic" else rubric.get_criterion_scale()
@@ -120,8 +128,9 @@ class Retriever:
         student_text: str,
         retrieval: RetrievalConfig,
         criterion: Criterion,
+        question_id: str = "",
     ) -> list[HumanAssessment]:
-        """Select score-stratified reference example essays for a student submission and criterion."""
+        """Select score-stratified reference example essays for a student submission and criterion. With a `question_id`, built-in strategies draw from answers to the same question when the pool has any."""
         if retrieval.is_zero_shot:
             return []
         if not calibration_pool:
@@ -156,6 +165,7 @@ class Retriever:
                 pool_hash,
                 student_text,
                 retrieval,
+                question_id,
             )
 
         text_hash = hashlib.sha256(student_text.encode()).hexdigest()
@@ -166,6 +176,7 @@ class Retriever:
             pool_hash,
             text_hash,
             retrieval,
+            question_id,
         )
         if cache_key in _selection_cache:
             return _selection_cache[cache_key]
@@ -180,6 +191,7 @@ class Retriever:
                 pool_hash,
                 student_text,
                 retrieval,
+                question_id,
             )
             _selection_cache[cache_key] = picks
         return picks
@@ -193,9 +205,11 @@ class Retriever:
         pool_hash: str,
         student_text: str,
         retrieval: RetrievalConfig,
+        question_id: str = "",
     ) -> list[HumanAssessment]:
         """Embed/score the pool against one query and bucket-select from it — the expensive part
         `select_reference_examples` caches by (effective_criterion, pool_hash, student_text, ...).
+        The whole pool is always scored, so its cached index serves every question.
         """
         rubric_id = rubric.rubric_id
         scale = _scale_for(rubric, effective_criterion)
@@ -210,6 +224,7 @@ class Retriever:
             )
         else:
             pool, embeddings = human_assessments, None
+        keep = _same_question(pool, question_id)
 
         by_score: dict = defaultdict(list)
         if use_dense:
@@ -230,14 +245,17 @@ class Retriever:
             else:
                 scores = dense
             for i, s in enumerate(pool):
-                by_score[s.human_score].append((float(scores[i]), s))
+                if keep is None or i in keep:
+                    by_score[s.human_score].append((float(scores[i]), s))
         elif selection == ExamplesSelection.LEXICAL:
             bm25 = _bm25_scores(calibration_index_path, pool_hash, pool, student_text)
             for i, s in enumerate(pool):
-                by_score[s.human_score].append((float(bm25[i]), s))
+                if keep is None or i in keep:
+                    by_score[s.human_score].append((float(bm25[i]), s))
         else:  # ExamplesSelection.RANDOM
-            for s in pool:
-                by_score[s.human_score].append((0.0, s))
+            for i, s in enumerate(pool):
+                if keep is None or i in keep:
+                    by_score[s.human_score].append((0.0, s))
 
         score_points = sorted(by_score.keys())
         k = _level_count(rubric, retrieval.max_examples, len(score_points), effective_criterion)

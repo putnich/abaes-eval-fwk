@@ -15,7 +15,7 @@ against the rubric without sight of theirs — takes its place in the decision."
 # them up front would only repeat them.
 FINAL_PROMPT_ADJUDICATION_WITH_REVIEW_HOLISTIC_INTRO_USER_TEMPLATE = """\
 Prompt given to the student:
-\"\"\"{assignment_prompt}\"\"\"
+\"\"\"{assignment_prompt}\"\"\"{reference_answer}
 
 Student submission:
 \"\"\"{student_work}\"\"\""""
@@ -80,7 +80,7 @@ Official score range: {score_min}–{score_max}{examples_block}"""
 ADJUDICATION_WITH_REVIEW_HOLISTIC_TEMPLATES = AdjudicationWithReviewTemplates(
     intro_system=FINAL_PROMPT_ADJUDICATION_WITH_REVIEW_HOLISTIC_INTRO_SYSTEM_TEMPLATE,
     intro_user=FINAL_PROMPT_ADJUDICATION_WITH_REVIEW_HOLISTIC_INTRO_USER_TEMPLATE,
-    intro_fields=("assignment_prompt", "student_work"),
+    intro_fields=("assignment_prompt", "reference_answer", "student_work"),
     positive_system=FINAL_PROMPT_ADJUDICATION_WITH_REVIEW_HOLISTIC_POSITIVE_SYSTEM_TEMPLATE,
     positive_user=FINAL_PROMPT_ADJUDICATION_WITH_REVIEW_HOLISTIC_POSITIVE_USER_TEMPLATE,
     mixed_system=FINAL_PROMPT_ADJUDICATION_WITH_REVIEW_HOLISTIC_MIXED_SYSTEM_TEMPLATE,

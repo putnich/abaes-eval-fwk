@@ -8,6 +8,7 @@ from abaes_eval_fwk.core.agents.prompts.criterion_specialized_grading_prompts im
 from abaes_eval_fwk.core.models.assessment import HumanAssessment, LLMAssessment
 from abaes_eval_fwk.core.models.rubric import Criterion, Rubric
 from abaes_eval_fwk.experiment.result.result_parsers import parse_grading_result
+from abaes_eval_fwk.utils.prompt_formatters import scale_description
 
 from .base_agent import BaseAgent
 
@@ -38,6 +39,7 @@ class SpecialistAgent(BaseAgent):
             "criterion_guidelines": criterion_guidelines,
             "score_min": scale.min,
             "score_max": scale.max,
+            "scale_description": scale_description(rubric, scale, holistic=False),
         }
 
     def _parse_result(

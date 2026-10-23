@@ -6,6 +6,7 @@ from abaes_eval_fwk.core.agents.prompts.holistic_grading_prompts import HOLISTIC
 from abaes_eval_fwk.core.models.assessment import HumanAssessment, LLMAssessment
 from abaes_eval_fwk.core.models.rubric import Rubric
 from abaes_eval_fwk.experiment.result.result_parsers import parse_grading_result
+from abaes_eval_fwk.utils.prompt_formatters import scale_description
 
 from .base_agent import BaseAgent
 
@@ -31,6 +32,7 @@ class HolisticGradingAgent(BaseAgent):
             "rubric_guidelines": rubric.rubric_guidelines,
             "score_min": scale.min,
             "score_max": scale.max,
+            "scale_description": scale_description(rubric, scale),
         }
 
     def _parse_result(
@@ -41,4 +43,4 @@ class HolisticGradingAgent(BaseAgent):
     ) -> LLMAssessment:
         """Parse raw LLM response dict into a standardized LLMAssessment instance."""
         scale = rubric.total_score_range()
-        return parse_grading_result(result, scale.min, scale.max, usage)
+        return parse_grading_result(result, scale.min, scale.max, usage, rubric.is_nominal)

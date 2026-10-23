@@ -36,6 +36,7 @@ from abaes_eval_fwk.core.models.assessment import (
 from abaes_eval_fwk.core.models.rubric import (
     CriteriaAggregation,
     Criterion,
+    LabelType,
     Rubric,
     Scale,
     ScoreLevel,
@@ -100,6 +101,8 @@ class RubricSpec(TypedDict):
     criteria_aggregation: str
     source_text: str
     adjudication_rules: str
+    label_type: str
+    labels: dict[str, str]
 
 
 class GradingCase(TypedDict):
@@ -244,6 +247,9 @@ def rubric_from_spec(spec: RubricSpec) -> Rubric:
         criteria_aggregation=CriteriaAggregation(spec["criteria_aggregation"]),
         source_text=spec["source_text"],
         adjudication_rules=spec["adjudication_rules"],
+        label_type=LabelType(spec["label_type"]),
+        # JSON keys are strings; a rubric's label codes are ints.
+        labels={int(code): name for code, name in spec["labels"].items()},
     )
 
 

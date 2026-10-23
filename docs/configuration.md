@@ -152,9 +152,16 @@ prompts:
 
 | Placeholders | Available in |
 |---|---|
-| `assignment_type`, `assignment_prompt`, `source_essay`, `student_work`, `score_min`, `score_max`, `examples_block`, `examples_comparison_step`, `source_verification_step`, `brevity_instruction` | both |
+| `assignment_type`, `assignment_prompt`, `source_essay`, `student_work`, `score_min`, `score_max`, `examples_block`, `examples_comparison_step`, `source_verification_step`, `brevity_instruction`, `reference_answer`, `reference_comparison_step`, `scale_description` | both |
 | `rubric_guidelines` | `holistic` |
 | `criterion_label`, `criterion_guidelines` | `criterion_specialized` |
+
+For a short-answer dataset whose rows name a question (see
+[datasets](datasets.md#short-answer-datasets)), `assignment_prompt` is that question's wording and
+`reference_answer` is a block quoting its reference answers. `reference_comparison_step` is a
+grading step that compares the answer with them. Both are empty for an essay set.
+`scale_description` states the allowed scores: the range on an ordinal scale, or the numbered
+class labels of a nominal rubric.
 
 `student_work`, `score_min`, `score_max`, `examples_block`, and the slot's own guidelines are
 required. Unknown or missing placeholders fail at load time. The resolved text is part of the run
@@ -190,6 +197,7 @@ models:
 | Key | Default | Meaning |
 |---|---|---|
 | `compute.{nmae,nrmse,pearson,spearman,qwk}` | `true` | Columns in the saved table |
+| `compute.{accuracy,macro_f1,weighted_f1}` | `false` | Classification columns; the `asag` template turns them on |
 | `custom.<column>` | none | `module:function` metric; can't reuse a built-in name |
 | `significance_thresholds` | `0.001`, `0.01`, `0.05` | p-values for `***`, `**`, `*` |
 | `wilcoxon.alternative` | `two-sided` | `two-sided`, `less`, `greater` |
@@ -200,6 +208,11 @@ models:
 | `comparison.alpha` | `0.05` | Level used by `compare` |
 
 `compare --alpha` and `--allow-partial` override the configured values.
+
+A dataset whose rubric is nominal (see [datasets](datasets.md#label-rubrics)) reports its ordinal
+metrics as blanks, since class codes have no distance. `compare` tests it with an exact McNemar
+test on per-answer correctness instead of Wilcoxon. The verdict then gains a `Test` column and
+names its error columns `First Error`, `Second Error`, and `Delta Error`.
 
 ## experiments
 

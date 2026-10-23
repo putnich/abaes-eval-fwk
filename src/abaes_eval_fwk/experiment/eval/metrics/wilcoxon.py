@@ -1,4 +1,4 @@
-"""Compare paired per-essay normalized absolute errors without changing their ties."""
+"""Compare paired per-essay normalized absolute errors without changing their ties. Nominal datasets compare paired correctness with an exact McNemar test instead."""
 
 from __future__ import annotations
 
@@ -8,7 +8,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import pandas as pd
-from scipy.stats import rankdata, wilcoxon
+from scipy.stats import binomtest, rankdata, wilcoxon
 
 from abaes_eval_fwk.experiment.eval.metrics.compute_metrics import (
     TotalMetrics,
@@ -64,6 +64,34 @@ def run_wilcoxon(
     )
 
 
+def run_mcnemar(
+    errors_first: list[float], errors_second: list[float], alternative: str = "two-sided"
+) -> WilcoxonResult:
+    """Exact McNemar test on paired 0/1 errors: a binomial test of the pairs only the first run got wrong against all discordant pairs. The effect size is the matched-pairs rank-biserial, which on 0/1 errors is their signed discordance share."""
+    if len(errors_first) != len(errors_second) or not errors_first:
+        raise ValueError("McNemar requires equally sized, nonempty paired errors")
+    if any(v not in (0.0, 1.0) for v in errors_first + errors_second):
+        raise ValueError("McNemar errors must be 0 (correct) or 1 (wrong)")
+    diffs = [a - b for a, b in zip(errors_first, errors_second, strict=True)]
+    first_only = sum(d > 0 for d in diffs)
+    nonzero = sum(d != 0 for d in diffs)
+    if not nonzero:
+        return WilcoxonResult(0.0, 1.0, 0.0, len(diffs), 0)
+    result = binomtest(first_only, nonzero, 0.5, alternative=alternative)
+    return WilcoxonResult(
+        float(first_only), float(result.pvalue), rank_biserial(diffs), len(diffs), nonzero
+    )
+
+
+# Verdict columns that name the per-dataset error measure; a run comparing any nominal dataset
+# renames them, since its rows hold label error rates rather than NMAE.
+_ERROR_COLUMNS = {
+    "First NMAE": "First Error",
+    "Second NMAE": "Second Error",
+    "Delta NMAE (Second-First)": "Delta Error (Second-First)",
+}
+
+
 def comparison_rows(
     first: TotalMetrics,
     second: TotalMetrics,
@@ -105,12 +133,18 @@ def comparison_rows(
             raise ValueError(f"No paired essays for {label}")
         if any(first_essays[k].human != second_essays[k].human for k in common):
             raise ValueError(f"Compared official human scores differ for {label}")
-        factor = 10 / (scale_a.max - scale_a.min)
-        error_a = [abs(first_essays[k].pred - first_essays[k].human) * factor for k in common]
-        error_b = [abs(second_essays[k].pred - second_essays[k].human) * factor for k in common]
-        result = run_wilcoxon(
-            error_a, error_b, alternative=alternative, zero_method=zero_method, method=method
-        )
+        nominal = a.nominal or b.nominal
+        if nominal:
+            error_a = [float(first_essays[k].pred != first_essays[k].human) for k in common]
+            error_b = [float(second_essays[k].pred != second_essays[k].human) for k in common]
+            result = run_mcnemar(error_a, error_b, alternative=alternative)
+        else:
+            factor = 10 / (scale_a.max - scale_a.min)
+            error_a = [abs(first_essays[k].pred - first_essays[k].human) * factor for k in common]
+            error_b = [abs(second_essays[k].pred - second_essays[k].human) * factor for k in common]
+            result = run_wilcoxon(
+                error_a, error_b, alternative=alternative, zero_method=zero_method, method=method
+            )
         mean_a, mean_b = sum(error_a) / len(common), sum(error_b) / len(common)
         winner = ""
         if result.p_value is not None and result.p_value < alpha and mean_a != mean_b:
@@ -132,11 +166,15 @@ def comparison_rows(
                 "Rank Biserial (First-Second)": result.effect_size,
                 "Better System": winner,
                 "Significance": sig_stars(result.p_value),
+                "Test": "McNemar" if nominal else "Wilcoxon",
             }
         )
     if not rows:
         raise ValueError("Compared runs have no datasets in common")
-    return rows
+    if not any(row["Test"] == "McNemar" for row in rows):
+        # An essay-only comparison keeps the exact columns it has always written.
+        return [{k: v for k, v in row.items() if k != "Test"} for row in rows]
+    return [{_ERROR_COLUMNS.get(k, k): v for k, v in row.items()} for row in rows]
 
 
 def save_comparison(
@@ -197,9 +235,19 @@ def compare_experiments(
     rows = pd.read_csv(verdict, keep_default_na=False)
     stars = dict(zip(rows["Dataset"], rows["Significance"], strict=True))
     metrics = pd.read_csv(metrics_csv_second, dtype=str, keep_default_na=False)
-    metrics["NMAE"] = [
-        f"{value}{stars.get(dataset, '')}"
-        for dataset, value in zip(metrics["Dataset"], metrics["NMAE"], strict=True)
-    ]
+    if "Test" not in rows:
+        metrics["NMAE"] = [
+            f"{value}{stars.get(dataset, '')}"
+            for dataset, value in zip(metrics["Dataset"], metrics["NMAE"], strict=True)
+        ]
+    else:
+        # Stars mark the metric the test speaks to: NMAE for essays, Accuracy for label schemes.
+        nominal = set(rows.loc[rows["Test"] == "McNemar", "Dataset"])
+        for column, wanted in (("NMAE", False), ("Accuracy", True)):
+            if column in metrics:
+                metrics[column] = [
+                    f"{value}{stars.get(dataset, '')}" if (dataset in nominal) == wanted else value
+                    for dataset, value in zip(metrics["Dataset"], metrics[column], strict=True)
+                ]
     metrics.to_csv(out_dir / metrics_csv_second.name, index=False)
     return verdict

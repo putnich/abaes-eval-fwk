@@ -7,6 +7,7 @@ distributed with the framework; each corpus stays under its provider's terms.
 
 - [Built-in datasets](#built-in-datasets)
 - [Downloading the benchmark corpora](#downloading-the-benchmark-corpora)
+- [Short-answer datasets](#short-answer-datasets)
 - [Your own essays: normalized CSV](#your-own-essays-normalized-csv)
 - [Your own essays: loader](#your-own-essays-loader)
 - [Rubrics](#rubrics)
@@ -79,6 +80,59 @@ Then check that every set loads:
 ```bash
 abaes-eval-fwk validate benchmark.yaml --check-data
 ```
+
+## Short-answer datasets
+
+`abaes-eval-fwk init <dir> --template asag` creates a short-answer (ASAG) study over the benchmark
+corpora of the ASAG literature. The project keeps its corpus loaders, split-aware sampling, and
+SemEval label decision lists in `extensions/`, and its rubrics in `rubrics/`. The corpora ship as
+parquet, so install the reader with `pip install 'abaes-eval-fwk[asag]'`.
+
+| `name` | `data:` folder | Scores | Evaluated split |
+|---|---|---|---|
+| `SciEntsBank {5,3,2}-way {UA,UQ,UD}` | `data/SciEntsBank` | nominal 5-, 3-, or 2-way labels | unseen answers, questions, or domains |
+| `Beetle {5,3,2}-way {UA,UQ}` | `data/Beetle` | nominal 5-, 3-, or 2-way labels | unseen answers or questions |
+| `Mohler` | `data/MohlerASAG` | 0–5, grader 1 | none: answers not drawn for calibration |
+| ASAP-SAS sets (see below) | `data/ASAP_SAS` | 0–2 or 0–3, `Score1` | public leaderboard |
+
+```bash
+hf download nkazi/SciEntsBank --repo-type dataset --local-dir data/SciEntsBank
+hf download nkazi/Beetle --repo-type dataset --local-dir data/Beetle
+hf download nkazi/MohlerASAG --repo-type dataset --local-dir data/MohlerASAG
+```
+
+(`hf` comes with `pip install huggingface_hub`.) How the loaders read them:
+
+- **SciEntsBank and Beetle** (SemEval-2013 Task 7) carry 5-way labels. The 3- and 2-way schemes
+  collapse them as the task defines: 3-way merges partially correct, irrelevant, and non-domain
+  answers into `incorrect`, and 2-way merges every label but `correct`. A question's id is the
+  first two parts of its answers' ids. Beetle questions show all of their reference answers, best
+  first.
+- **Mohler** (Texas extended release, open-ended questions) is scored by grader 1, the course TA,
+  as the essay corpora use their first rater. The two exams were graded 0–10, so their scores are
+  halved and rounded half up onto 0–5.
+- **ASAP-SAS** comes from Kaggle's [Short Answer Scoring](https://www.kaggle.com/c/asap-sas)
+  competition (`kaggle competitions download -c asap-sas -p data/ASAP_SAS`, then unzip). The
+  `asap_sas` loader reads `train.tsv` and scores the public leaderboard with
+  `public_leaderboard_solution.csv`. The template ships no ASAP-SAS rubrics: write one per set from
+  the competition's set descriptions, then enable that set's commented entry in
+  `config/datasets.yaml`.
+
+Calibration answers come from each corpus's train split, up to `calibration.max_per_score` per
+question and label. Evaluation answers come from the test split the entry names, so no test answer
+is ever a few-shot example. Mohler has no official split, so a quarter of each question's answers
+at each score is held out for calibration. Built-in retrieval strategies show examples answering
+the graded question; for an unseen question the pool has none, so examples come from every
+question and show their own question and reference answers.
+
+A loader of your own can attach questions too. These columns are optional, but `question_id` and
+`question` come together:
+
+| Column | Meaning |
+|---|---|
+| `question_id` | Groups answers by question; retrieval prefers same-question examples |
+| `question` | The question's wording, given to the model as the assignment prompt; one wording per id |
+| `reference_answers` | One string or a list of strings; quoted to the model after the question |
 
 ## Your own essays: normalized CSV
 
@@ -187,6 +241,29 @@ criteria_weights:          # every criterion exactly once; finite, ≥ 0, not al
 
 The result is rounded half-up to a score level. `criteria_weights` is rejected with any
 aggregation other than `weighted`.
+
+### Label rubrics
+
+A rubric whose overall scores are unordered classes, such as SemEval's labels, declares them:
+
+```yaml
+label_type: nominal          # ordinal (default) or nominal
+score_ranges:
+  overall: [0, 2]
+labels:                      # required for nominal; one name per code in `overall`
+  0: correct
+  1: contradictory
+  2: incorrect
+```
+
+The model reports a label's code as its score, and a fractional code is rejected. Ordinal
+metrics are left blank for such a dataset (see [configuration](configuration.md#metrics)), and
+final agents vote instead of averaging: disagreement-based adjudication keeps a label that a
+strict majority assigns and otherwise takes the independent assessment. Review-based adjudication
+and the pool average take the most frequent label (see [final-agent
+procedures](architecture/05-final-agent-procedures.md)). Criterion scores stay ordinal, so
+a nominal rubric's criteria are usually combined by a `module:function` decision list, as the
+`asag` template's SemEval rubrics do.
 
 ## Validation rules
 

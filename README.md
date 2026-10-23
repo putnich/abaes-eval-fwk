@@ -110,7 +110,9 @@ abaes-eval-fwk run study/benchmark.yaml --experiment rq1-hybrid
 The `study` template declares six benchmark sets (ASAP AES Sets 1, 4, and 7; ASAP 2.0 Sets 1 and
 6; ELLIPSE) and the RQ1–RQ4 experiment matrix. Its profiles expect OpenAI-compatible endpoints,
 such as self-hosted models served with vLLM; hosted APIs and custom clients work too (see
-[models](docs/models.md)). Any setting can be overridden for one run:
+[models](docs/models.md)). `--template asag` sets up the same matrix for short-answer grading
+on SciEntsBank, Beetle, and the Mohler corpus (see [short-answer
+datasets](docs/datasets.md#short-answer-datasets)). Any setting can be overridden for one run:
 
 ```bash
 abaes-eval-fwk run study/benchmark.yaml --experiment rq1-hybrid \
@@ -173,7 +175,7 @@ a run's identity, so changing either starts a new experiment. See [extensions](d
 
 ```
 src/abaes_eval_fwk/        the package: CLI, configuration, agents, retrieval, evaluation
-  config/config_files/     packaged defaults and the playground and study templates
+  config/config_files/     packaged defaults and the playground, study, and asag templates
   resources/               rubrics and the synthetic playground data
 docs/                      user guides and architecture chapters
 results/study/             per-essay results of the study, with recomputation steps

@@ -1,0 +1,82 @@
+# Short-answer corpora from the ASAG scoping review, each read by a loader in extensions/datasets.py
+# from the downloaded folder its `data:` names (relative to benchmark.yaml). See docs/datasets.md
+# for the downloads. A SemEval entry is one labelling scheme on one official test split; its
+# calibration pool comes from the shared train split.
+datasets:
+# SciEntsBank (SemEval-2013 Task 7): https://huggingface.co/datasets/nkazi/SciEntsBank
+- name: SciEntsBank 5-way UA
+  loader: extensions.datasets:scientsbank_5way_ua
+  data: data/SciEntsBank
+  rubric: rubrics/scientsbank_5way.yaml
+- name: SciEntsBank 5-way UQ
+  loader: extensions.datasets:scientsbank_5way_uq
+  data: data/SciEntsBank
+  rubric: rubrics/scientsbank_5way.yaml
+- name: SciEntsBank 5-way UD
+  loader: extensions.datasets:scientsbank_5way_ud
+  data: data/SciEntsBank
+  rubric: rubrics/scientsbank_5way.yaml
+- name: SciEntsBank 3-way UA
+  loader: extensions.datasets:scientsbank_3way_ua
+  data: data/SciEntsBank
+  rubric: rubrics/scientsbank_3way.yaml
+- name: SciEntsBank 3-way UQ
+  loader: extensions.datasets:scientsbank_3way_uq
+  data: data/SciEntsBank
+  rubric: rubrics/scientsbank_3way.yaml
+- name: SciEntsBank 3-way UD
+  loader: extensions.datasets:scientsbank_3way_ud
+  data: data/SciEntsBank
+  rubric: rubrics/scientsbank_3way.yaml
+- name: SciEntsBank 2-way UA
+  loader: extensions.datasets:scientsbank_2way_ua
+  data: data/SciEntsBank
+  rubric: rubrics/scientsbank_2way.yaml
+- name: SciEntsBank 2-way UQ
+  loader: extensions.datasets:scientsbank_2way_uq
+  data: data/SciEntsBank
+  rubric: rubrics/scientsbank_2way.yaml
+- name: SciEntsBank 2-way UD
+  loader: extensions.datasets:scientsbank_2way_ud
+  data: data/SciEntsBank
+  rubric: rubrics/scientsbank_2way.yaml
+
+# Beetle (SemEval-2013 Task 7): https://huggingface.co/datasets/nkazi/Beetle
+- name: Beetle 5-way UA
+  loader: extensions.datasets:beetle_5way_ua
+  data: data/Beetle
+  rubric: rubrics/beetle_5way.yaml
+- name: Beetle 5-way UQ
+  loader: extensions.datasets:beetle_5way_uq
+  data: data/Beetle
+  rubric: rubrics/beetle_5way.yaml
+- name: Beetle 3-way UA
+  loader: extensions.datasets:beetle_3way_ua
+  data: data/Beetle
+  rubric: rubrics/beetle_3way.yaml
+- name: Beetle 3-way UQ
+  loader: extensions.datasets:beetle_3way_uq
+  data: data/Beetle
+  rubric: rubrics/beetle_3way.yaml
+- name: Beetle 2-way UA
+  loader: extensions.datasets:beetle_2way_ua
+  data: data/Beetle
+  rubric: rubrics/beetle_2way.yaml
+- name: Beetle 2-way UQ
+  loader: extensions.datasets:beetle_2way_uq
+  data: data/Beetle
+  rubric: rubrics/beetle_2way.yaml
+
+# Mohler et al. (2011), the Texas extended (X-UNT) release: https://huggingface.co/datasets/nkazi/MohlerASAG
+- name: Mohler
+  loader: extensions.datasets:mohler
+  data: data/MohlerASAG
+  rubric: rubrics/mohler.yaml
+
+# ASAP-SAS (https://www.kaggle.com/c/asap-sas) is read by extensions.datasets:asap_sas, one entry
+# per essay set, once its rubric is written from the Kaggle set documents, e.g.:
+# - name: ASAP SAS Set 1
+#   loader: extensions.datasets:asap_sas
+#   data: data/ASAP_SAS
+#   set_id: "1"
+#   rubric: rubrics/asap_sas_set_1.yaml

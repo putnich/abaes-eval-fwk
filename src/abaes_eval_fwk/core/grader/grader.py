@@ -25,6 +25,7 @@ from abaes_eval_fwk.core.models.assessment import (
     HumanAssessment,
     LLMAssessment,
     PredictedScore,
+    Question,
     Review,
     ReviewRecord,
     Statistics,
@@ -40,6 +41,7 @@ from abaes_eval_fwk.core.models.experiment import (
 from abaes_eval_fwk.core.models.rubric import (
     CriteriaAggregation,
     Criterion,
+    LabelType,
     Rubric,
     Scale,
     ScoreLevel,
@@ -58,8 +60,10 @@ CHECKPOINTED_TYPES = (
     Criterion,
     GradingRecord,
     HumanAssessment,
+    LabelType,
     LLMAssessment,
     PredictedScore,
+    Question,
     Review,
     ReviewRecord,
     Rubric,
@@ -146,6 +150,7 @@ def _get_reference_examples(
         human_assessment.submission.text,
         retrieval,
         criterion,
+        question_id=human_assessment.submission.question_id,
     )
 
 

@@ -14,7 +14,7 @@ them."""
 
 FINAL_PROMPT_ADJUDICATION_CRITERION_INTRO_USER_TEMPLATE = """\
 Prompt given to the student:
-\"\"\"{assignment_prompt}\"\"\"
+\"\"\"{assignment_prompt}\"\"\"{reference_answer}
 
 Student submission:
 \"\"\"{student_work}\"\"\""""
@@ -95,7 +95,7 @@ across all criteria."""
 ADJUDICATION_CRITERION_TEMPLATES = AdjudicationTemplates(
     intro_system=FINAL_PROMPT_ADJUDICATION_CRITERION_INTRO_SYSTEM_TEMPLATE,
     intro_user=FINAL_PROMPT_ADJUDICATION_CRITERION_INTRO_USER_TEMPLATE,
-    intro_fields=("assignment_prompt", "student_work"),
+    intro_fields=("assignment_prompt", "reference_answer", "student_work"),
     agreement_system=FINAL_PROMPT_ADJUDICATION_CRITERION_ITEM_SYSTEM_AGREEMENT_TEMPLATE,
     agreement_user=FINAL_PROMPT_ADJUDICATION_CRITERION_AGREEMENT_USER_TEMPLATE,
     disagreement_system=FINAL_PROMPT_ADJUDICATION_CRITERION_ITEM_SYSTEM_DISAGREEMENT_TEMPLATE,

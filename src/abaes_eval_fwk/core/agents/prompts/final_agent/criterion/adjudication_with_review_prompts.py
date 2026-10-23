@@ -19,7 +19,7 @@ across all of them."""
 
 FINAL_PROMPT_ADJUDICATION_WITH_REVIEW_CRITERION_INTRO_USER_TEMPLATE = """\
 Prompt given to the student:
-\"\"\"{assignment_prompt}\"\"\"
+\"\"\"{assignment_prompt}\"\"\"{reference_answer}
 
 Student submission:
 \"\"\"{student_work}\"\"\""""
@@ -105,7 +105,7 @@ across all criteria."""
 ADJUDICATION_WITH_REVIEW_CRITERION_TEMPLATES = AdjudicationWithReviewTemplates(
     intro_system=FINAL_PROMPT_ADJUDICATION_WITH_REVIEW_CRITERION_INTRO_SYSTEM_TEMPLATE,
     intro_user=FINAL_PROMPT_ADJUDICATION_WITH_REVIEW_CRITERION_INTRO_USER_TEMPLATE,
-    intro_fields=("assignment_prompt", "student_work"),
+    intro_fields=("assignment_prompt", "reference_answer", "student_work"),
     positive_system=FINAL_PROMPT_ADJUDICATION_WITH_REVIEW_CRITERION_ITEM_POSITIVE_SYSTEM_TEMPLATE,
     positive_user=FINAL_PROMPT_ADJUDICATION_WITH_REVIEW_CRITERION_ITEM_POSITIVE_USER_TEMPLATE,
     mixed_system=FINAL_PROMPT_ADJUDICATION_WITH_REVIEW_CRITERION_ITEM_MIXED_SYSTEM_TEMPLATE,

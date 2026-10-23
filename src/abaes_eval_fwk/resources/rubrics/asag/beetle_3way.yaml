@@ -1,0 +1,54 @@
+# SemEval-2013 Task 7, Beetle, 3-way labels, collapsed from the 5-way labels as the task
+# defines (Dzikovska et al., 2013, Section 3.2). DRAFT pending author review: the facet criteria
+# and their decision list (extensions/aggregation.py) are LLM-derived from the label definitions.
+assignment_type: short answer
+score_ranges:
+  overall: [0, 2]
+  per_criterion: [0, 1]
+label_type: nominal
+labels:
+  0: correct
+  1: contradictory
+  2: incorrect
+source_dependent: false
+rubric_guidelines: |
+  Each student answer responds to one question from a tutorial dialogue on basic electricity and
+  electronics and is judged against the question's reference answers. Several reference answers
+  may be given, from most to least complete; each one is a known correct answer, and "the
+  reference answer" below means the one the student answer comes closest to. Read the question
+  together with the student answer: students often skip details that the question states or
+  implies, so such details need not be repeated in the answer.
+
+  Assign exactly one of these labels (Dzikovska et al., 2013):
+  0 — correct: the student answer is a complete and correct paraphrase of the reference answer.
+  1 — contradictory: the student answer explicitly contradicts the reference answer.
+  2 — incorrect: any other answer, combining these categories:
+      partially correct but incomplete: a partially correct answer containing some but not all information from the reference answer;
+      irrelevant: talking about domain content but not providing the necessary information;
+      not in the domain: the student utterance does not include domain content, e.g., "I don't know", "what the book says", "you are stupid".
+criteria_aggregation: extensions.aggregation:semeval_3way
+criteria:
+  domain_content:
+    score_levels:
+    - score: 1
+      guideline: The answer includes domain content, talking about the subject matter of the question.
+    - score: 0
+      guideline: The answer includes no domain content, e.g., "I don't know", "what the book says", or remarks unrelated to the subject.
+  addresses_question:
+    score_levels:
+    - score: 1
+      guideline: The answer provides information that responds to what the question asks, whether that information is right, wrong, or incomplete.
+    - score: 0
+      guideline: The answer talks about domain content but does not provide the information the question asks for.
+  contradicts_reference:
+    score_levels:
+    - score: 1
+      guideline: The answer states something that explicitly contradicts the reference answer.
+    - score: 0
+      guideline: Nothing in the answer explicitly contradicts the reference answer.
+  complete:
+    score_levels:
+    - score: 1
+      guideline: The answer conveys all of the information in the reference answer, in its own words or relying on details the question already states.
+    - score: 0
+      guideline: The answer leaves out some of the information in the reference answer.

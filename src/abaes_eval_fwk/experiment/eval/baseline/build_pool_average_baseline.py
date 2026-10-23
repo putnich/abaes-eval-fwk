@@ -8,7 +8,7 @@ from collections.abc import Sequence
 from pathlib import Path
 
 from abaes_eval_fwk.core.models.assessment import Dataset, GradingRecord, results_fieldnames
-from abaes_eval_fwk.core.models.rubric import Rubric, combine_criterion_scores
+from abaes_eval_fwk.core.models.rubric import Rubric, combine_criterion_scores, pool_score
 from abaes_eval_fwk.experiment.eval.aggregate_criteria import official_human_score
 from abaes_eval_fwk.experiment.eval.metrics.compute_metrics import grading_records
 from abaes_eval_fwk.utils.rounding import round_half_up
@@ -90,14 +90,14 @@ def build_pool_average_baseline(
             # Each source's own overall score first: a holistic source has one, and a criterion
             # source combines its criteria with the rubric's formula. The baseline is the
             # half-up rounded mean of those overall scores, so pooling never mixes criteria
-            # across sources before aggregation.
+            # across sources before aggregation. Nominal labels take the plurality instead.
             if set(pools[0]) == {"holistic"}:
                 overall = [pool["holistic"] for pool in pools]
             else:
                 if set(pools[0]) != {c.name for c in rubric.criteria}:
                     raise ValueError(f"Incomplete criterion pool for {label}/{essay_id}")
                 overall = [combine_criterion_scores(rubric, pool) for pool in pools]
-            pred = round_half_up(sum(overall) / len(overall))
+            pred = pool_score(overall, rubric.is_nominal)
             writer.writerow(
                 {
                     "experiment_id": experiment_id,

@@ -29,6 +29,9 @@ from abaes_eval_fwk.core.agents.prompts.final_agent.holistic.adjudication_prompt
 from abaes_eval_fwk.core.agents.prompts.final_agent.holistic.adjudication_with_review_prompts import (
     ADJUDICATION_WITH_REVIEW_HOLISTIC_TEMPLATES,
 )
+from abaes_eval_fwk.core.agents.prompts.final_agent.holistic.nominal_prompts import (
+    NOMINAL_HOLISTIC_TEMPLATES,
+)
 from abaes_eval_fwk.core.agents.prompts.final_agent.review_prompts import (
     FINAL_PROMPT_REVIEW_ITEM_SYSTEM_TEMPLATE,
     FINAL_PROMPT_REVIEW_ITEM_USER_TEMPLATE,
@@ -39,6 +42,7 @@ from abaes_eval_fwk.core.models.assessment import (
     GradingRecord,
     HumanAssessment,
     LLMAssessment,
+    Question,
     Review,
     ReviewRecord,
     Statistics,
@@ -54,10 +58,12 @@ from abaes_eval_fwk.core.models.rubric import (
     Rubric,
     Scale,
     combine_criterion_scores,
+    majority_label,
+    pool_score,
 )
 from abaes_eval_fwk.experiment.result.result_parsers import parse_grading_result
 from abaes_eval_fwk.experiment.setup.reuse_loader import ReviewCache, _source_assessment_digest
-from abaes_eval_fwk.utils.prompt_formatters import format_criteria
+from abaes_eval_fwk.utils.prompt_formatters import format_criteria, question_inputs
 from abaes_eval_fwk.utils.rounding import round_half_up
 
 from .base_agent import BaseAgent
@@ -100,6 +106,17 @@ class _GradingItem(NamedTuple):
     # The final agent's own prior assessment of this item, reused as the independent assessment
     # every reassessing branch calls for. None only for a procedure that never reassesses.
     independent: LLMAssessment | None = None
+    # Class names by score code when this item's scores are nominal labels; empty when ordinal.
+    labels: dict[int, str] = {}
+
+    @property
+    def nominal(self) -> bool:
+        """Whether this item's scores are class labels, pooled by vote instead of averaged."""
+        return bool(self.labels)
+
+    def label_text(self, score: int | None) -> str | int | None:
+        """A resolved score as the prompt states it: the code with its class name when nominal."""
+        return f"{score} ({self.labels[score]})" if self.nominal and score is not None else score
 
 
 class Turn(NamedTuple):
@@ -184,12 +201,14 @@ class Reviewer:
         source_experiment_id: str = "",
         reviewer_model: str = "",
         require_cache: bool = False,
+        reference_answer: str = "",
     ) -> None:
         self._run_turn = run_turn
         self._cache = cache
         self._rubric_id = rubric_id
         self._essay_id = essay_id
         self._assignment_prompt = assignment_prompt
+        self._reference_answer = reference_answer
         self._student_work = student_work
         self._source_experiment_id = source_experiment_id
         self._reviewer_model = reviewer_model
@@ -220,6 +239,7 @@ class Reviewer:
             score_min=scale.min,
             score_max=scale.max,
             assignment_prompt=self._assignment_prompt,
+            reference_answer=self._reference_answer,
             student_work=self._student_work,
         )
 
@@ -308,9 +328,9 @@ def independent_score(item: _GradingItem) -> int:
 
 def pool_average_score(item: _GradingItem) -> int:
     """The pool's naive average score, regardless of branch — the comparison baseline a
-    disagreement verdict overrides with the independent assessment instead."""
-    scores = [a.score.rounded_score for a in item.assessments]
-    return round_half_up(sum(scores) / len(scores))
+    disagreement verdict overrides with the independent assessment instead. A nominal item's
+    baseline is its plurality label."""
+    return pool_score([a.score.rounded_score for a in item.assessments], item.nominal)
 
 
 def _examples_block(own_record: GradingRecord | None) -> str:
@@ -364,7 +384,11 @@ class BaseFinalAgent(BaseAgent, ABC):
         self._tool = None
         self._reviewer = self._make_reviewer(review_cache, rubric, human_assessment)
         return self._build_inputs_and_tools(
-            results, rubric, human_assessment.submission.text, independent or []
+            results,
+            rubric,
+            human_assessment.submission.text,
+            independent or [],
+            human_assessment.submission.question,
         )
 
     def _run_turn(
@@ -411,11 +435,15 @@ class BaseFinalAgent(BaseAgent, ABC):
             result["reasoning"] = reasoning
         return result
 
-    def _build_common_inputs(self, rubric: Rubric, student_work: str) -> dict:  # type: ignore[override]
+    def _build_common_inputs(  # type: ignore[override]
+        self, rubric: Rubric, student_work: str, question: Question | None = None
+    ) -> dict:
         """Build prompt inputs shared by final-agent procedures."""
         scale = rubric.total_score_range()
+        values = question_inputs(rubric, question)
         return {
-            "assignment_prompt": rubric.prompt,
+            "assignment_prompt": values["assignment_prompt"],
+            "reference_answer": values["reference_answer"],
             "student_work": student_work,
             "score_min": scale.min,
             "score_max": scale.max,
@@ -499,9 +527,10 @@ class BaseFinalAgent(BaseAgent, ABC):
         rubric: Rubric,
         student_work: str,
         independent: SourceAssessments | None = None,
+        question: Question | None = None,
     ) -> dict:
         """Build shared prompt inputs and the structure-specific adjudication items."""
-        common_inputs = self._build_common_inputs(rubric, student_work)
+        common_inputs = self._build_common_inputs(rubric, student_work, question)
         inputs = {
             **common_inputs,
             "rubric_guidelines": rubric.rubric_guidelines,
@@ -530,7 +559,9 @@ class BaseFinalAgent(BaseAgent, ABC):
 
     def _parse_result(self, state: _AttemptState) -> LLMAssessment:  # type: ignore[override]
         scale = state.rubric.total_score_range()
-        return parse_grading_result(state.result, scale.min, scale.max, state.cb.usage)
+        return parse_grading_result(
+            state.result, scale.min, scale.max, state.cb.usage, state.rubric.is_nominal
+        )
 
     def _attempt(self, inputs: dict, rubric: Rubric) -> LLMAssessment:
         """Run this agent's four fixed stages — intro, items, structure-specific final turn,
@@ -692,10 +723,12 @@ class HolisticStructure(BaseFinalAgent):
                     "score_min": scale.min,
                     "score_max": scale.max,
                     "assignment_prompt": common_inputs["assignment_prompt"],
+                    "reference_answer": common_inputs["reference_answer"],
                     "student_work": common_inputs["student_work"],
                     "examples_block": _examples_block(own_record),
                 },
                 independent=own_record.llm_assessment if own_record else None,
+                labels=rubric.labels if rubric.is_nominal else {},
             )
         ]
 
@@ -736,8 +769,14 @@ class AdjudicationProcedure(BaseFinalAgent):
 
     def _verdict(self, conversation: list, cb: TokenUsageCallback, item: _GradingItem) -> Verdict:
         """Compute agreement from the known scores without an LLM call. Either branch already
-        knows its score: agreement averages the sources, disagreement takes the independent one."""
+        knows its score: agreement averages the sources, disagreement takes the independent one.
+        Nominal labels cannot be averaged, so they agree only on a strict-majority label."""
         scores = [a.score.rounded_score for a in item.assessments]
+        if item.nominal:
+            majority = majority_label(scores)
+            if majority is None:
+                return Verdict("disagreement", resolved_score=independent_score(item))
+            return Verdict("agreement", resolved_score=majority)
         napd = normalized_average_pairwise_disagreement(scores, item.scale)
         if napd > self._DISAGREEMENT_THRESHOLD_POINTS:
             return Verdict("disagreement", resolved_score=independent_score(item))
@@ -758,11 +797,15 @@ class AdjudicationProcedure(BaseFinalAgent):
                 for i, a in enumerate(item.assessments, start=1)
             )
             return self._render_turn(
-                self._agreement_system,
+                (
+                    NOMINAL_HOLISTIC_TEMPLATES.agreement_system
+                    if item.nominal
+                    else self._agreement_system
+                ),
                 self._agreement_user,
                 **item_inputs,
                 assessments=assessments,
-                resolved_score=verdict.resolved_score,
+                resolved_score=item.label_text(verdict.resolved_score),
                 disagreement_threshold=disagreement_threshold,
             )
         # Disagreement rejects the sources outright and asks for an independent grading from
@@ -770,7 +813,11 @@ class AdjudicationProcedure(BaseFinalAgent):
         # though: `_adopt_assessment` intercepts it and substitutes the reused independent
         # assessment as the answer, so the transcript reads as if that grading had happened here.
         return self._render_turn(
-            self._disagreement_system,
+            (
+                NOMINAL_HOLISTIC_TEMPLATES.disagreement_system
+                if item.nominal
+                else self._disagreement_system
+            ),
             self._disagreement_user,
             **item_inputs,
             disagreement_threshold=disagreement_threshold,
@@ -802,16 +849,18 @@ class AdjudicationWithReviewProcedure(BaseFinalAgent):
     def _make_reviewer(
         self, review_cache: ReviewCache | None, rubric: Rubric, human_assessment: HumanAssessment
     ) -> Reviewer:
+        values = question_inputs(rubric, human_assessment.submission.question)
         return Reviewer(
             self._run_turn,
             review_cache,
             rubric_id=rubric.rubric_id,
             essay_id=human_assessment.essay_id,
-            assignment_prompt=rubric.prompt,
+            assignment_prompt=values["assignment_prompt"],
             student_work=human_assessment.submission.text,
             source_experiment_id="",
             reviewer_model="",
             require_cache=False,
+            reference_answer=values["reference_answer"],
         )
 
     @staticmethod
@@ -845,25 +894,36 @@ class AdjudicationWithReviewProcedure(BaseFinalAgent):
             return Verdict("negative", resolved_score=independent_score(item))
         retained = [item.assessments[i].score.rounded_score for i in admissible]
         if len(admissible) < len(item.assessments):
-            return Verdict(
-                "mixed",
-                resolved_score=self._average([*retained, independent_score(item)]),
-                admissible_idx=admissible,
+            own = independent_score(item)
+            # A nominal pool votes instead of averaging, and a tied vote goes to the final
+            # agent's own label, the one assessment the review cannot have rejected.
+            resolved = (
+                pool_score([*retained, own], nominal=True, prefer=own)
+                if item.nominal
+                else self._average([*retained, own])
             )
-        return Verdict(
-            "positive", resolved_score=self._average(retained), admissible_idx=admissible
-        )
+            return Verdict("mixed", resolved_score=resolved, admissible_idx=admissible)
+        resolved = pool_score(retained, nominal=True) if item.nominal else self._average(retained)
+        return Verdict("positive", resolved_score=resolved, admissible_idx=admissible)
 
     def _build_turn(self, item: _GradingItem, item_inputs: dict, verdict: Verdict) -> Turn:
         if verdict.branch == "negative":
             # Framed as a from-scratch grading turn, like AdjudicationProcedure's disagreement
             # branch — and never actually sent either, since `_adopt_assessment` intercepts it and
             # substitutes the reused independent assessment as the answer.
-            return self._render_turn(self._negative_system, self._negative_user, **item_inputs)
+            negative = self._negative_system
+            if item.nominal:
+                negative = NOMINAL_HOLISTIC_TEMPLATES.negative_system
+            return self._render_turn(negative, self._negative_user, **item_inputs)
         system, user = {
             "positive": (self._positive_system, self._positive_user),
             "mixed": (self._mixed_system, self._mixed_user),
         }[verdict.branch]
+        if item.nominal:
+            system = {
+                "positive": NOMINAL_HOLISTIC_TEMPLATES.positive_system,
+                "mixed": NOMINAL_HOLISTIC_TEMPLATES.mixed_system,
+            }[verdict.branch]
         # Justification, but no score: every branch's score is already averaged into
         # `resolved_score`, so the individual scores would only compete with the one the turn
         # has to justify. Retained assessments keep their position in the pool, so each lines up
@@ -878,7 +938,11 @@ class AdjudicationWithReviewProcedure(BaseFinalAgent):
             own = independent_assessment(item)
             block = "\n\n".join([*retained, f'Your own: """{own.justification}"""'])
         return self._render_turn(
-            system, user, **item_inputs, assessments=block, resolved_score=verdict.resolved_score
+            system,
+            user,
+            **item_inputs,
+            assessments=block,
+            resolved_score=item.label_text(verdict.resolved_score),
         )
 
     def _turn_schema(self, verdict: Verdict) -> type[BaseModel]:
@@ -916,17 +980,22 @@ class ReviewFinalAgent(BaseFinalAgent):
         self._chain = self._make_chain(llm, rq, reasoning)
         self._conversation_logger = self._make_conversation_logger(rubric, human_assessment)
         self._human_assessment = human_assessment
+        question = human_assessment.submission.question
+        values = question_inputs(rubric, question)
         self._reviewer = Reviewer(
             self._run_turn,
             review_cache,
             rubric_id=rubric.rubric_id,
             essay_id=human_assessment.essay_id,
-            assignment_prompt=rubric.prompt,
+            assignment_prompt=values["assignment_prompt"],
             student_work=human_assessment.submission.text,
             source_experiment_id="",
             reviewer_model="",
+            reference_answer=values["reference_answer"],
         )
-        inputs = self._build_inputs_and_tools(results, rubric, human_assessment.submission.text)
+        inputs = self._build_inputs_and_tools(
+            results, rubric, human_assessment.submission.text, question=question
+        )
         return self._run_chain(inputs, rubric)  # type: ignore[return-value]
 
     def _attempt(self, inputs: dict, rubric: Rubric) -> ReviewRecord:  # type: ignore[override]

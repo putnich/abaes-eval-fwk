@@ -5,7 +5,8 @@
 # A template may use these placeholders and no others:
 #   both slots      assignment_type, assignment_prompt, source_essay, student_work, score_min,
 #                   score_max, examples_block, examples_comparison_step,
-#                   source_verification_step, brevity_instruction
+#                   source_verification_step, brevity_instruction, reference_answer,
+#                   reference_comparison_step, scale_description
 #   holistic        rubric_guidelines
 #   criterion       criterion_label, criterion_guidelines
 # student_work, score_min, score_max, examples_block and the slot's own guidelines are required:

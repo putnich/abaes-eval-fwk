@@ -8,13 +8,17 @@ from pathlib import Path
 import pandas as pd
 
 from abaes_eval_fwk.config.dataset_config import DatasetConfig
-from abaes_eval_fwk.core.models.assessment import HumanAssessment, StudentSubmission
+from abaes_eval_fwk.core.models.assessment import HumanAssessment
 from abaes_eval_fwk.core.models.experiment import CalibrationPool
 from abaes_eval_fwk.core.models.rubric import Rubric
 from abaes_eval_fwk.experiment.setup.calibration.calibration_generator import (
     generate_calibration_pool,
 )
-from abaes_eval_fwk.experiment.setup.sample.data_sampler import per_criterion_assessments
+from abaes_eval_fwk.experiment.setup.sample.data_sampler import (
+    QUESTION_COLUMNS,
+    per_criterion_assessments,
+    submission_from_row,
+)
 from abaes_eval_fwk.experiment.setup.sample.strategies import allow_empty_frame, resolve_strategy
 from abaes_eval_fwk.utils.rounding import round_half_up
 
@@ -100,8 +104,11 @@ def _read_calibration_csv(
         temporary.replace(destination)
         pool = expected
     # Merged as text on both sides, so a leading-zero or "NA" essay id still joins its own row.
-    return _normalize(pool).merge(
-        df_full[["essay_id", "essay"]].assign(
+    # Question columns come from the dataset, never the pool, which keeps only scores.
+    question_columns = [c for c in QUESTION_COLUMNS if c in df_full.columns]
+    normalized = _normalize(pool).drop(columns=question_columns, errors="ignore")
+    return normalized.merge(
+        df_full[["essay_id", "essay", *question_columns]].assign(
             essay_id=lambda frame: frame["essay_id"].astype("string")
         ),
         on="essay_id",
@@ -124,7 +131,7 @@ def load_calibration_pool(
     for row in pool_df.to_dict("records"):
         human_assessments.append(
             HumanAssessment(
-                submission=StudentSubmission(essay_id=str(row["essay_id"]), text=str(row["essay"])),
+                submission=submission_from_row(row),
                 human_score=round_half_up(row["human_score"]),
                 criterion=rubric.holistic_criterion(),
             )

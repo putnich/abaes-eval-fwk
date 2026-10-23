@@ -6,6 +6,10 @@ metrics:
     pearson: true       # Pearson correlation coefficient
     spearman: true      # Spearman rank correlation coefficient
     qwk: true           # Quadratic Weighted Kappa (inter-rater agreement)
+    # Classification metrics for short-answer label schemes; off so essay tables keep their columns.
+    accuracy: false     # Share of exact matches with the human score or label
+    macro_f1: false     # F1 averaged over labels with equal weight
+    weighted_f1: false  # F1 averaged over labels, weighted by their human frequency
 
   # Reader-supplied metrics, as name -> module:function. The callable is passed preds, humans,
   # and scale as keyword arguments and returns a number (NaN where the metric is undefined);

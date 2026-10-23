@@ -1,0 +1,3 @@
+# Most calibration answers per (question, score) cell.
+calibration:
+  max_per_score: 10

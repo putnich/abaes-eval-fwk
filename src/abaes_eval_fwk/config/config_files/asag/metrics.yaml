@@ -1,0 +1,17 @@
+# Ordinal metrics are blank for the nominal SemEval schemes; classification metrics apply to all.
+metrics:
+  compute:
+    nmae: true
+    nrmse: true
+    pearson: true
+    spearman: true
+    qwk: true
+    accuracy: true
+    macro_f1: true
+    weighted_f1: true
+  wilcoxon:
+    alternative: "two-sided"
+    alpha: 0.05
+  comparison:
+    allow_partial_overlap: false
+    alpha: 0.05

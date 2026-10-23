@@ -260,11 +260,30 @@ REVIEWS_FILENAME_SUFFIX = "_reviews.csv"
 
 
 @dataclass(frozen=True)
+class Question:
+    """One short-answer question and the reference answers it is graded against."""
+
+    question_id: str
+    text: str
+    reference_answers: tuple[str, ...] = ()
+
+    def __post_init__(self) -> None:
+        """Keep the answers a tuple, since a checkpoint round trip hands them back as a list."""
+        object.__setattr__(self, "reference_answers", tuple(self.reference_answers))
+
+
+@dataclass(frozen=True)
 class StudentSubmission:
-    """A student essay: the artifact being graded, and nothing about how it was scored."""
+    """A student essay or short answer: the artifact being graded, and nothing about how it was scored. Short answers carry their own question, since one dataset holds many."""
 
     essay_id: str
     text: str
+    question: Question | None = None
+
+    @property
+    def question_id(self) -> str:
+        """The answered question's id, or empty for a single-prompt essay set."""
+        return self.question.question_id if self.question else ""
 
 
 @dataclass(frozen=True)
@@ -280,9 +299,14 @@ class HumanAssessment:
         """The assessed essay's id — by far the most-read field of the wrapped submission."""
         return self.submission.essay_id
 
-    def as_example(self) -> str:
-        """Format submission as a few-shot example block for LLM prompts."""
-        return f'--- Score {self.human_score} ---\n"""\n{self.submission.text}\n"""'
+    def as_example(self, label: str | None = None, context: str = "") -> str:
+        """Format submission as a few-shot example block for LLM prompts. A nominal `label` names the score's class, and `context` precedes the quoted text, e.g. another question's wording."""
+        header = (
+            f"--- Score {self.human_score} ---"
+            if label is None
+            else f"--- Label {self.human_score}: {label} ---"
+        )
+        return f'{header}\n{context}"""\n{self.submission.text}\n"""'
 
 
 @dataclass(frozen=True)

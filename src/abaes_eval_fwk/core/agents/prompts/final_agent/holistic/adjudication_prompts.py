@@ -28,7 +28,7 @@ The assessments under adjudication:
 {assessments}
 
 Prompt given to the student:
-\"\"\"{assignment_prompt}\"\"\"
+\"\"\"{assignment_prompt}\"\"\"{reference_answer}
 
 Student submission:
 \"\"\"{student_work}\"\"\"
@@ -56,7 +56,7 @@ specific evidence from the submission."""
 FINAL_PROMPT_ADJUDICATION_HOLISTIC_DISAGREEMENT_USER_TEMPLATE = """\
 
 Prompt given to the student:
-\"\"\"{assignment_prompt}\"\"\"
+\"\"\"{assignment_prompt}\"\"\"{reference_answer}
 
 Scoring rubric:
 \"\"\"{rubric_guidelines}\"\"\"

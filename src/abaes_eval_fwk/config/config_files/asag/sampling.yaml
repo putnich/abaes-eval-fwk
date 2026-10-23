@@ -1,0 +1,7 @@
+# Calibration comes from each corpus's train split, evaluation from its test split (see
+# extensions/sampling.py). A sample_size at least a test split's size grades all of it.
+sampling:
+  sample_size: 200
+  seed: 42
+  evaluation_strategy: extensions.sampling:evaluation_split_sample
+  calibration_strategy: extensions.sampling:per_question_calibration

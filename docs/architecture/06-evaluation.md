@@ -21,6 +21,11 @@ flowchart LR
 rescales each absolute error to a 0–10 scale (`× 10 / (score_max − score_min)`) and averages
 them, so datasets with different scales share one reference.
 
+A dataset scored on nominal labels has no distances to rescale, so its ordinal metrics are blank
+and Accuracy, Macro-F1, and Weighted-F1 describe it instead (enable them with
+`metrics.compute`). `compare` then tests its paired per-answer correctness with an exact McNemar
+test rather than Wilcoxon.
+
 `adjudication` reports how the final-agent procedures resolve a pool. It recomputes every DA
 outcome from the pool's source results with the disagreement rule the procedure applies, counts
 RA outcomes from the pool's reviews CSVs, and averages the reviews' completion tokens per essay

@@ -66,7 +66,9 @@ retrieval: extensions.selectors:lowest_score_first
 ```
 
 `n_ex_per_score`, `max_examples`, and the embedding settings don't apply; your function decides.
-Return an empty list for zero-shot behavior on some essays.
+Return an empty list for zero-shot behavior on some essays. A selector is not told which question
+a short answer responds to, so unlike the built-in strategies it doesn't prefer same-question
+examples (see [datasets](datasets.md#short-answer-datasets)).
 
 ## Evaluation and calibration sampling
 

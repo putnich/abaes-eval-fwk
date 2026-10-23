@@ -65,6 +65,20 @@ both. Each review runs in its own conversation, so no verdict anchors another. R
 to the run's reviews CSV. A `review` (`non_grading`) experiment produces them alone, and a later
 `review_based` experiment can replay them through `reuse.reviews`.
 
+## Nominal labels
+
+A holistic item of a [label rubric](../datasets.md#label-rubrics) holds class codes, which can't
+be averaged or measured apart, so every procedure votes instead:
+
+| Procedure | Rule for label items |
+|---|---|
+| `pool_average` | The label most candidates assign; a tie goes to the candidate listed first |
+| `disagreement` | Agreement when a strict majority assigns one label, which becomes the final label; otherwise the independent assessment, whatever `disagreement_threshold` says |
+| `review_based` | Positive: the most frequent admissible label, a tie going to the candidate listed first. Mixed: the most frequent label among the admissible candidates and the independent assessment, a tie going to the independent assessment. Negative: unchanged |
+
+The prompts state the resolved label by code and name. Criterion items keep the ordinal rules,
+since criterion scores are ordered points even when the rubric combines them into a label.
+
 ## Experiment dependencies
 
 `reuse` entries can name earlier experiments as `@name`. Selecting an experiment schedules its

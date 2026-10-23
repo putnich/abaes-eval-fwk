@@ -10,6 +10,7 @@ import yaml
 from abaes_eval_fwk.core.models.rubric import (
     CriteriaAggregation,
     Criterion,
+    LabelType,
     Rubric,
     Scale,
     ScoreLevel,
@@ -82,6 +83,27 @@ def _parse_aggregation(
     return mode, weights
 
 
+def _parse_labels(data: dict, rubric_id: str, scale: Scale) -> tuple[LabelType, dict[int, str]]:
+    """Resolve `label_type` and the class names a nominal rubric must give every score code."""
+    label_type = LabelType(data.get("label_type", LabelType.ORDINAL.value))
+    raw_labels = data.get("labels") or {}
+    if label_type == LabelType.ORDINAL:
+        if raw_labels:
+            raise ValueError(f"{rubric_id}: labels require label_type: nominal")
+        return label_type, {}
+    if not isinstance(raw_labels, dict):
+        raise ValueError(f"{rubric_id}: labels must map each score code to a class name")
+    labels = {int(code): str(name).strip() for code, name in raw_labels.items()}
+    if set(labels) != set(range(scale.min, scale.max + 1)) or not all(labels.values()):
+        raise ValueError(
+            f"{rubric_id}: a nominal rubric must name every score code from {scale.min} to "
+            f"{scale.max}; got {sorted(labels)}"
+        )
+    if len(set(labels.values())) != len(labels):
+        raise ValueError(f"{rubric_id}: nominal label names must be unique")
+    return label_type, labels
+
+
 @cache
 def _parse_rubric(digest: str, text: str, rubric_id: str) -> Rubric:
     """Parse rubric YAML text; `digest` is its content hash and part of the cache key only."""
@@ -114,13 +136,15 @@ def _parse_rubric(digest: str, text: str, rubric_id: str) -> Rubric:
         )
         for k, entry in raw_criteria.items()
     ]
+    scale = Scale(min=score_min, max=score_max)
+    label_type, labels = _parse_labels(data, rubric_id, scale)
 
     return Rubric(
         rubric_id=rubric_id,
         assignment_type=data["assignment_type"],
         source_dependent=bool(data.get("source_dependent", False)),
         prompt=(data.get("prompt") or "").strip(),
-        scale=Scale(min=score_min, max=score_max),
+        scale=scale,
         rubric_guidelines=rubric_guidelines,
         criteria=criteria,
         is_dimension=is_dimension,
@@ -129,4 +153,6 @@ def _parse_rubric(digest: str, text: str, rubric_id: str) -> Rubric:
         criteria_weights=criteria_weights,
         source_text=source_text,
         adjudication_rules=(data.get("adjudication_rules") or "").strip(),
+        label_type=label_type,
+        labels=labels,
     )

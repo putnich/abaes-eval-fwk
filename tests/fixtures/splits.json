@@ -76,7 +76,9 @@
         "criteria_aggregation": "mean",
         "criteria_weights": {},
         "source_text": "",
-        "adjudication_rules": ""
+        "adjudication_rules": "",
+        "label_type": "ordinal",
+        "labels": {}
       },
       "evaluation_ids": [
         "demo-0-0",
@@ -165,7 +167,9 @@
         "criteria_aggregation": "mean",
         "criteria_weights": {},
         "source_text": "",
-        "adjudication_rules": ""
+        "adjudication_rules": "",
+        "label_type": "ordinal",
+        "labels": {}
       },
       "evaluation_ids": [
         "demo-b-0-0",

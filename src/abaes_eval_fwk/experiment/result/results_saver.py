@@ -52,7 +52,11 @@ def _row_for(
         confidence=result.confidence,
         justification=result.justification,
         reasoning=result.reasoning or "",
-        examples=format_examples(grading_record.reference_examples),
+        examples=format_examples(
+            grading_record.reference_examples,
+            rubric,
+            grading_record.human_assessment.submission.question_id,
+        ),
         example_cap=result.statistics.example_cap,
         start_time=result.statistics.start_time,
         total_time_seconds=result.statistics.total_time_seconds,

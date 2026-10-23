@@ -31,6 +31,8 @@ dependencies = [
 [project.optional-dependencies]
 dense = ["sentence-transformers>=3,<6"]
 deepseek = ["langchain-deepseek>=1.0,<2"]
+# The short-answer corpora ship as parquet; older pyarrow misreads their page statistics.
+asag = ["pyarrow>=21"]
 dev = ["pytest>=8,<10", "build>=1.2,<2", "ruff>=0.11"]
 
 [project.scripts]
@@ -45,6 +47,8 @@ packages = [
   "abaes_eval_fwk.config.config_files.playground",
   "abaes_eval_fwk.config.config_files.playground.extensions",
   "abaes_eval_fwk.config.config_files.study",
+  "abaes_eval_fwk.config.config_files.asag",
+  "abaes_eval_fwk.config.config_files.asag.extensions",
   "abaes_eval_fwk.core",
   "abaes_eval_fwk.core.agents",
   "abaes_eval_fwk.core.agents.prompts",
@@ -69,6 +73,7 @@ packages = [
   "abaes_eval_fwk.resources",
   "abaes_eval_fwk.resources.playground",
   "abaes_eval_fwk.resources.rubrics",
+  "abaes_eval_fwk.resources.rubrics.asag",
   "abaes_eval_fwk.utils",
   "abaes_eval_fwk.reader_docs",
   "abaes_eval_fwk.reader_docs.architecture",

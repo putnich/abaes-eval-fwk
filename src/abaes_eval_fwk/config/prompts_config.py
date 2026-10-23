@@ -29,6 +29,10 @@ _COMMON_PLACEHOLDERS = frozenset(
         "examples_block",
         "examples_comparison_step",
         "brevity_instruction",
+        # Short-answer values; empty for an essay set, so a template may name them either way.
+        "reference_answer",
+        "reference_comparison_step",
+        "scale_description",
     }
 )
 # Without these a template would grade nothing (no submission, no scale, no rubric) or would

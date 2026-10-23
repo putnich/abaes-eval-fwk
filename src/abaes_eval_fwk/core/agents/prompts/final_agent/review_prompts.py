@@ -16,7 +16,7 @@ Rubric guidelines:
 \"\"\"{guidelines}\"\"\"
 
 Prompt given to the student:
-\"\"\"{assignment_prompt}\"\"\"
+\"\"\"{assignment_prompt}\"\"\"{reference_answer}
 
 Student submission:
 \"\"\"{student_work}\"\"\"

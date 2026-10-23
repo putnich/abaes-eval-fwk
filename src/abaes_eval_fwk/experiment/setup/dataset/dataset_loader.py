@@ -14,8 +14,13 @@ from abaes_eval_fwk.config.dataset_config import (
     DatasetNames,
     get_dataset_config,
 )
-from abaes_eval_fwk.core.models.assessment import Dataset, HumanAssessment, StudentSubmission
+from abaes_eval_fwk.core.models.assessment import Dataset, HumanAssessment
 from abaes_eval_fwk.experiment.setup.rubric.rubric_loader import load_rubric
+from abaes_eval_fwk.experiment.setup.sample.data_sampler import (
+    QUESTION_COLUMNS,
+    reference_answers_tuple,
+    submission_from_row,
+)
 from abaes_eval_fwk.utils.extensions import resolve_callable
 from abaes_eval_fwk.utils.rounding import round_half_up
 
@@ -106,6 +111,25 @@ def _validate_scores(
     df[column] = values
 
 
+def _validate_questions(df: pd.DataFrame, label: str) -> None:
+    """Hold short-answer question columns, when present, to one wording per question id."""
+    present = [c for c in QUESTION_COLUMNS if c in df.columns]
+    if not present:
+        return
+    if "question_id" not in present or "question" not in present:
+        raise ValueError(f"{label}: question_id and question must be supplied together")
+    for column in ("question_id", "question"):
+        missing = df[column].isna() | df[column].astype(str).str.strip().eq("")
+        if missing.any():
+            raise ValueError(f"{label}: {column} contains missing or empty values")
+        df[column] = df[column].astype(str)
+    wordings = df.groupby("question_id")["question"].nunique()
+    if ambiguous := wordings[wordings > 1].index[:5].tolist():
+        raise ValueError(f"{label}: question ids with more than one wording: {ambiguous}")
+    if "reference_answers" in present:
+        df["reference_answers"] = [reference_answers_tuple(v) for v in df["reference_answers"]]
+
+
 def _validate_dataset(df: pd.DataFrame, dataset: DatasetConfig) -> pd.DataFrame:
     """Reject empty subsets, invalid identifiers or text, and invalid human scores before sampling."""
     _require_columns(df, dataset.base_columns, dataset.label)
@@ -123,6 +147,7 @@ def _validate_dataset(df: pd.DataFrame, dataset: DatasetConfig) -> pd.DataFrame:
     if (df["essay"].isna() | df["essay"].astype(str).str.strip().eq("")).any():
         raise ValueError(f"{dataset.label}: essay text cannot be missing or empty")
     df["essay"] = df["essay"].astype(str)
+    _validate_questions(df, dataset.label)
     rubric = load_rubric(dataset.rubric_path, dataset.label)
     _validate_scores(df, "human_score", rubric.scale.min, rubric.scale.max)
     criterion_names = {c.name for c in rubric.criteria}
@@ -196,11 +221,11 @@ class DatasetLoader:
         df = load_dataset(config)
         human_assessments = [
             HumanAssessment(
-                submission=StudentSubmission(essay_id=str(row.essay_id), text=str(row.essay)),
-                human_score=round_half_up(row.human_score),
+                submission=submission_from_row(row),
+                human_score=round_half_up(row["human_score"]),
                 criterion=holistic,
             )
-            for row in df.itertuples()
+            for row in df.to_dict("records")
         ]
         return Dataset(dataset_config=config, human_assessments=human_assessments)
 

@@ -2,10 +2,19 @@
 
 from __future__ import annotations
 
+import itertools
 import math
+from collections import Counter
 from dataclasses import dataclass, field
 from enum import Enum
 from typing import Final
+
+
+class LabelType(str, Enum):
+    """Whether a rubric's overall scores are ordered points or unordered class labels."""
+
+    ORDINAL = "ordinal"
+    NOMINAL = "nominal"
 
 
 class CriteriaAggregation(str, Enum):
@@ -69,6 +78,14 @@ class Rubric:
     criteria_weights: dict[str, float] = field(default_factory=dict)
     source_text: str = ""
     adjudication_rules: str = ""
+    label_type: LabelType = LabelType.ORDINAL
+    # Overall score code -> class name; required for, and only allowed on, a nominal rubric.
+    labels: dict[int, str] = field(default_factory=dict)
+
+    @property
+    def is_nominal(self) -> bool:
+        """Whether overall scores are class codes rather than ordered points."""
+        return self.label_type == LabelType.NOMINAL
 
     def get_criterion(self, name: str) -> Criterion | None:
         """Look up a criterion by name."""
@@ -109,6 +126,35 @@ def combine_criterion_scores(rubric: Rubric, scores: dict[str, int]) -> int:
         total = sum(weights[name] for name in scores)
         return round_half_up(sum(scores[name] * weights[name] for name in scores) / total)
     return round_half_up(sum(values) / len(values))
+
+
+def majority_label(labels: list[int]) -> int | None:
+    """The label more than half of the assessments assign, or None when no label has a strict majority."""
+    if not labels:
+        raise ValueError("Cannot pool an empty assessment pool")
+    label, count = Counter(labels).most_common(1)[0]
+    return label if count * 2 > len(labels) else None
+
+
+def pool_score(scores: list[int], nominal: bool, prefer: int | None = None) -> int:
+    """Pool scores into one: the half-up mean on an ordinal scale, the plurality label on a nominal one. A plurality tie goes to `prefer` when it is tied, else to the tied label listed first."""
+    from abaes_eval_fwk.utils.rounding import round_half_up
+
+    if not scores:
+        raise ValueError("Cannot pool an empty assessment pool")
+    if not nominal:
+        return round_half_up(sum(scores) / len(scores))
+    counts = Counter(scores)
+    top = max(counts.values())
+    if prefer is not None and counts[prefer] == top:
+        return prefer
+    return next(score for score in scores if counts[score] == top)
+
+
+def label_disagreement(labels: list[int]) -> float:
+    """Share of assessment pairs that assign different labels, from 0 to 1."""
+    pairs = list(itertools.combinations(labels, 2))
+    return sum(a != b for a, b in pairs) / len(pairs) if pairs else 0.0
 
 
 def _call_aggregation(reference: str, rubric: Rubric, scores: dict[str, int]) -> int:

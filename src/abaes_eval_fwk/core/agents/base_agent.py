@@ -26,7 +26,11 @@ from abaes_eval_fwk.core.models.experiment import ResearchQuestion
 from abaes_eval_fwk.core.models.rubric import Rubric
 from abaes_eval_fwk.utils.backoff import agent_backoff
 from abaes_eval_fwk.utils.conversation_logging import ConversationLogger, conversation_log_path
-from abaes_eval_fwk.utils.prompt_formatters import format_examples, truncate_examples_block
+from abaes_eval_fwk.utils.prompt_formatters import (
+    format_examples,
+    question_inputs,
+    truncate_examples_block,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -305,16 +309,17 @@ class BaseAgent(ABC):
         reference_examples: list[HumanAssessment],
     ) -> dict:
         """Build shared prompt inputs for fresh-submission grading."""
+        submission = human_assessment.submission
         return {
             "assignment_type": rubric.assignment_type,
-            "assignment_prompt": rubric.prompt,
+            **question_inputs(rubric, submission.question),
             "source_essay": (
                 f'\n\nSource text the student read:\n"""\n{rubric.source_text}\n"""'
                 if rubric.source_text
                 else ""
             ),
-            "examples": format_examples(reference_examples),
-            "student_work": human_assessment.submission.text,
+            "examples": format_examples(reference_examples, rubric, submission.question_id),
+            "student_work": submission.text,
             # grade prompt uses a numbered step prefix for source verification
             "source_verification_step": (
                 "\n2a. Verify that the student's evidence and examples are accurate and genuinely drawn from the source text provided above."

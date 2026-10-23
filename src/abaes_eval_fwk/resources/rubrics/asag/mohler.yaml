@@ -1,0 +1,64 @@
+# Mohler et al. (2011), Texas extended (X-UNT) release. Its graders were only "asked to grade for
+# correctness on an integer scale from 0 to 5" (dataset README), so no official rubric exists.
+# DRAFT pending author review: the score-level guidelines below are author-written and the
+# dimension criteria are LLM-derived from them.
+assignment_type: short answer
+score_ranges:
+  overall: [0, 5]
+  per_dimension: [0, 5]
+source_dependent: false
+rubric_guidelines: |
+  Each student answer responds to one question from an introductory data structures course and is
+  graded for correctness against the instructor's answer, on an integer scale from 0 to 5.
+
+  Score 5: Fully correct: conveys all of the key content of the instructor's answer, with no errors.
+  Score 4: Mostly correct: the key content is present and correct, with a minor omission or imprecision.
+  Score 3: Partially correct: some key content is correct, but there are notable omissions or a minor error.
+  Score 2: Largely incomplete: only a small part of the key content is correct, or correct content is mixed with errors.
+  Score 1: Mostly incorrect: shows minimal relevant understanding of what the question asks.
+  Score 0: Incorrect, irrelevant, or no answer.
+is_dimension: true
+criteria_aggregation: mean
+criteria:
+  correctness:
+    score_levels:
+    - score: 5
+      guideline: Every statement is technically correct; there are no errors or misconceptions.
+    - score: 4
+      guideline: Statements are correct apart from a minor imprecision that does not change the meaning.
+    - score: 3
+      guideline: Mostly correct statements, with one error or misconception about a secondary point.
+    - score: 2
+      guideline: Correct and incorrect statements are mixed, including an error about a key point.
+    - score: 1
+      guideline: Most statements are incorrect or reflect a fundamental misconception.
+    - score: 0
+      guideline: No correct statement relevant to the question.
+  completeness:
+    score_levels:
+    - score: 5
+      guideline: Covers every key point of the instructor's answer.
+    - score: 4
+      guideline: Covers the key points of the instructor's answer, missing only a minor detail.
+    - score: 3
+      guideline: Covers about half of the key points of the instructor's answer.
+    - score: 2
+      guideline: Covers only a small part of the key points of the instructor's answer.
+    - score: 1
+      guideline: Touches on the topic but covers none of the key points of the instructor's answer.
+    - score: 0
+      guideline: Addresses nothing the instructor's answer covers.
+  precision:
+    score_levels:
+    - score: 5
+      guideline: Uses accurate data structures terminology and specific explanations throughout.
+    - score: 4
+      guideline: Mostly specific and accurately worded, with a vague phrase or two.
+    - score: 3
+      guideline: A mix of specific explanation and vague or loosely worded statements.
+    - score: 2
+      guideline: Mostly vague or imprecisely worded, with little specific explanation.
+    - score: 1
+      guideline: Vague throughout, relying on generic statements that could answer many questions.
+    - score: 0
+      guideline: No meaningful explanation.

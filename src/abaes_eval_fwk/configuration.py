@@ -281,7 +281,7 @@ def metrics_config(spec: dict) -> MetricsConfig:
         raise ValueError("metrics.compute must be a mapping")
     _keys(
         compute_spec,
-        {"nmae", "nrmse", "pearson", "spearman", "qwk"},
+        {"nmae", "nrmse", "pearson", "spearman", "qwk", "accuracy", "macro_f1", "weighted_f1"},
         "metrics.compute",
     )
     for key in compute_spec:

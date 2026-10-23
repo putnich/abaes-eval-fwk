@@ -11,6 +11,7 @@ from abaes_eval_fwk.config.dataset_config import DatasetConfig
 from abaes_eval_fwk.core.models.assessment import (
     Dataset,
     HumanAssessment,
+    Question,
     Sample,
     StudentSubmission,
 )
@@ -18,6 +19,32 @@ from abaes_eval_fwk.core.models.rubric import Rubric
 from abaes_eval_fwk.utils.rounding import round_half_up
 
 logger = logging.getLogger(__name__)
+
+# Optional dataset columns naming the question each row answers; essay sets carry none.
+QUESTION_COLUMNS = ("question_id", "question", "reference_answers")
+
+
+def reference_answers_tuple(value: object) -> tuple[str, ...]:
+    """Normalize a frame cell of reference answers (one string, a list, or missing) to a tuple."""
+    if value is None or (pd.api.types.is_scalar(value) and pd.isna(value)):
+        return ()
+    items = [value] if isinstance(value, str) else list(value)  # type: ignore[call-overload]
+    return tuple(str(item).strip() for item in items if str(item).strip())
+
+
+def submission_from_row(row: Mapping[str, object]) -> StudentSubmission:
+    """Build a row's submission, attaching its question when the dataset names one."""
+    question_id = row.get("question_id")
+    question = None
+    if question_id is not None and not pd.isna(question_id):  # type: ignore[call-overload]
+        question = Question(
+            question_id=str(question_id),
+            text=str(row.get("question", "")),
+            reference_answers=reference_answers_tuple(row.get("reference_answers")),
+        )
+    return StudentSubmission(
+        essay_id=str(row["essay_id"]), text=str(row["essay"]), question=question
+    )
 
 
 def stratified_quantile_rank_sample(
@@ -69,14 +96,14 @@ def per_criterion_assessments(row: Mapping[str, object], rubric: Rubric) -> list
     space or lead with an underscore, and `itertuples` renames such fields, which would silently
     turn a present human score into a missing one.
     """
-    essay_id, text = str(row["essay_id"]), str(row["essay"])
+    submission = submission_from_row(row)
     human_assessments = []
     for criterion in rubric.criteria:
         value = row.get(criterion.name)
         if value is not None and not pd.isna(value):
             human_assessments.append(
                 HumanAssessment(
-                    submission=StudentSubmission(essay_id=essay_id, text=text),
+                    submission=submission,
                     human_score=round_half_up(value),
                     criterion=criterion,
                 )
@@ -96,7 +123,7 @@ def build_sample(
     if not is_criterion:
         holistic_assessments = [
             HumanAssessment(
-                submission=StudentSubmission(essay_id=str(row["essay_id"]), text=str(row["essay"])),
+                submission=submission_from_row(row),
                 human_score=round_half_up(row["human_score"]),
                 criterion=holistic,
             )
@@ -107,14 +134,14 @@ def build_sample(
 
     human_assessments: list[HumanAssessment] = []
     for row in sample_df.to_dict("records"):
-        essay_id, text = str(row["essay_id"]), str(row["essay"])
+        submission = submission_from_row(row)
         holistic_score = round_half_up(row["human_score"])
         real_subs = {s.criterion.name: s for s in per_criterion_assessments(row, rubric)}
         for criterion in rubric.criteria:
             human_assessments.append(
                 real_subs.get(criterion.name)
                 or HumanAssessment(
-                    submission=StudentSubmission(essay_id=essay_id, text=text),
+                    submission=submission,
                     human_score=holistic_score,
                     criterion=criterion,
                 )

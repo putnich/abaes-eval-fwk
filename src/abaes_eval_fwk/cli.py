@@ -29,7 +29,7 @@ def _parser() -> argparse.ArgumentParser:
     init.add_argument("directory", type=Path)
     init.add_argument(
         "--template",
-        choices=["playground", "study", "simulation", "demo", "full"],
+        choices=["playground", "study", "asag", "simulation", "demo", "full"],
         default="playground",
     )
     for name, help_text in [

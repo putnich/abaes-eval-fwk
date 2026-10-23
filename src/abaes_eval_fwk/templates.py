@@ -37,7 +37,7 @@ def initialize(directory: Path, template: str) -> Path:
     """Create a new project, refusing to overwrite existing files."""
     aliases = {"demo": "playground", "simulation": "playground", "full": "study"}
     template = aliases.get(template, template)
-    if template not in {"playground", "study"}:
+    if template not in {"playground", "study", "asag"}:
         raise ValueError(f"Unknown configuration template: {template}")
     root = Path(directory).resolve()
     if root.exists() and any(root.iterdir()):
@@ -46,12 +46,15 @@ def initialize(directory: Path, template: str) -> Path:
     if template == "playground":
         for name in PLAYGROUND_DATA:
             (root / name).write_bytes(playground_resource(name).read_bytes())
+    if template in {"playground", "asag"}:
         for name in PLAYGROUND_TREES:
-            _copy_tree(config_resource(f"playground/{name}"), root / name)
-    else:
+            _copy_tree(config_resource(f"{template}/{name}"), root / name)
+    if template != "playground":
+        # The short-answer study keeps its rubrics apart from the essay study's.
+        source = "resources/rubrics/asag" if template == "asag" else "resources/rubrics"
         rubrics = root / "rubrics"
         rubrics.mkdir()
-        for resource in files("abaes_eval_fwk").joinpath("resources/rubrics").iterdir():
+        for resource in files("abaes_eval_fwk").joinpath(source).iterdir():
             if resource.name.endswith(".yaml"):
                 (rubrics / resource.name).write_bytes(resource.read_bytes())
     config_dir = root / "config"

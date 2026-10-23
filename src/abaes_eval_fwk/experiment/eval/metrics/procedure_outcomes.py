@@ -17,7 +17,12 @@ import pandas as pd
 
 from abaes_eval_fwk.core.agents.final_agent import normalized_average_pairwise_disagreement
 from abaes_eval_fwk.core.models.assessment import ReviewField, parse_csv_flag
-from abaes_eval_fwk.core.models.rubric import NAPD_REFERENCE_WIDTH, Rubric
+from abaes_eval_fwk.core.models.rubric import (
+    NAPD_REFERENCE_WIDTH,
+    Rubric,
+    label_disagreement,
+    majority_label,
+)
 from abaes_eval_fwk.experiment.eval.baseline.build_pool_average_baseline import (
     matched_source_records,
 )
@@ -42,7 +47,8 @@ def disagreement_outcomes(
     source_csvs: Sequence[Path], rubrics: Mapping[str, Rubric], threshold: float = 0.2
 ) -> dict[Item, ItemOutcome]:
     """Classify every pooled item as DA would: disagreement when the normalized mean pairwise
-    distance between the rounded source scores exceeds `threshold`, agreement otherwise."""
+    distance between the rounded source scores exceeds `threshold`, agreement otherwise. A
+    nominal rubric's holistic labels agree only on a strict-majority label, whatever `threshold`."""
     if isinstance(threshold, bool) or not 0 <= threshold <= 1:
         raise ValueError("threshold must be a fraction between 0 and 1")
     sources = matched_source_records(source_csvs)
@@ -60,6 +66,12 @@ def disagreement_outcomes(
             rubric.total_score_range() if criterion == "holistic" else rubric.get_criterion_scale()
         )
         scores = [source[key].llm_assessment.score.rounded_score for source in sources]
+        if rubric.is_nominal and criterion == "holistic":
+            outcomes[key] = ItemOutcome(
+                "agreement" if majority_label(scores) is not None else "disagreement",
+                disagreement=label_disagreement(scores),
+            )
+            continue
         napd = normalized_average_pairwise_disagreement(scores, scale)
         outcomes[key] = ItemOutcome(
             "disagreement" if napd > threshold_points else "agreement",

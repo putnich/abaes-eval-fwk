@@ -13,7 +13,7 @@ from typing import Final, NamedTuple
 
 import pandas as pd
 from scipy.stats import pearsonr, spearmanr
-from sklearn.metrics import cohen_kappa_score
+from sklearn.metrics import cohen_kappa_score, f1_score
 
 from abaes_eval_fwk.config.dataset_config import DatasetNames, get_dataset_config
 from abaes_eval_fwk.config.metrics_config import MetricsConfig
@@ -114,6 +114,21 @@ def qwk(*, preds: list[int], humans: list[int], scale: Scale) -> float:
     )
 
 
+def accuracy(*, preds: list[int], humans: list[int], scale: Scale) -> float:
+    """Share of exact matches with the human score or label."""
+    return sum(p == h for p, h in zip(preds, humans, strict=True)) / len(preds)
+
+
+def macro_f1(*, preds: list[int], humans: list[int], scale: Scale) -> float:
+    """F1 averaged with equal weight over every label either side assigns."""
+    return float(f1_score(humans, preds, average="macro", zero_division=0))
+
+
+def weighted_f1(*, preds: list[int], humans: list[int], scale: Scale) -> float:
+    """F1 averaged over labels, each weighted by how often the human assigns it."""
+    return float(f1_score(humans, preds, average="weighted", zero_division=0))
+
+
 # Every metric the framework computes, called with the paired scores and the dataset's scale. A
 # reader's `metrics.custom` callable has exactly this signature, so a contributed metric is not a
 # lesser kind of metric than a built-in one.
@@ -123,7 +138,12 @@ BUILTIN_METRICS: Final[dict[str, Callable[..., float]]] = {
     "pearson": pearson,
     "spearman": spearman,
     "qwk": qwk,
+    "accuracy": accuracy,
+    "macro_f1": macro_f1,
+    "weighted_f1": weighted_f1,
 }
+# Metrics that read scores as ordered distances; a nominal rubric's class codes have none.
+ORDINAL_METRICS: Final[frozenset[str]] = frozenset({"nmae", "nrmse", "pearson", "spearman", "qwk"})
 # Output column order; also the order `metrics.compute` flags are read in. Custom metrics follow,
 # in configured order, so enabling one never moves an existing column.
 _OUTPUT_ORDER: Final[tuple[str, ...]] = (
@@ -132,6 +152,9 @@ _OUTPUT_ORDER: Final[tuple[str, ...]] = (
     "pearson",
     "spearman",
     "qwk",
+    "accuracy",
+    "macro_f1",
+    "weighted_f1",
 )
 _HEADERS: Final[dict[str, str]] = {
     "nmae": "NMAE",
@@ -139,6 +162,9 @@ _HEADERS: Final[dict[str, str]] = {
     "pearson": "Pearson",
     "spearman": "Spearman",
     "qwk": "QWK",
+    "accuracy": "Accuracy",
+    "macro_f1": "Macro-F1",
+    "weighted_f1": "Weighted-F1",
 }
 # `r` and `rho` name the two correlations throughout the engine and in saved analyses; the
 # registry keys match the configuration instead (`pearson`, `spearman`), so both reach the value.
@@ -192,6 +218,8 @@ class MetricsSet:
     metrics: Metrics | None = None
     avg_completion_tokens: float | None = None
     scale: Scale | None = None
+    # Scores are class codes of a nominal rubric, so ordinal metrics and tests do not apply.
+    nominal: bool = False
 
     @property
     def resolved(self) -> Metrics:
@@ -256,7 +284,8 @@ def resolve_metrics(
 
     All built-ins are computed whatever `metrics.compute` says: those flags select what reaches
     the saved table, and computing a mean absolute error that nobody asked to print costs nothing.
-    `custom` maps a reader's metric name to the `module:function` that computes it.
+    `custom` maps a reader's metric name to the `module:function` that computes it. A nominal
+    set's ordinal metrics are NaN, since its class codes carry no distance.
     """
     n = len(metrics_set.inputs)
     if not n:
@@ -273,7 +302,11 @@ def resolve_metrics(
     for name, reference in (custom or {}).items():
         functions[name] = resolve_callable(reference, f"metrics.custom.{name}")
     values = {
-        name: _metric_value(name, function(preds=preds, humans=humans, scale=scale))
+        name: (
+            math.nan
+            if metrics_set.nominal and name in ORDINAL_METRICS
+            else _metric_value(name, function(preds=preds, humans=humans, scale=scale))
+        )
         for name, function in functions.items()
     }
     metrics_set.metrics = Metrics(values)
@@ -418,7 +451,7 @@ def metrics_input_init(
         if label not in rubrics_by_label:
             raise ValueError(f"No rubric supplied for {label!r}")
         rubric = rubrics_by_label[label]
-        group = MetricsSet(label, [], scale=rubric.total_score_range())
+        group = MetricsSet(label, [], scale=rubric.total_score_range(), nominal=rubric.is_nominal)
         records.sort(key=lambda r: r.human_assessment.essay_id)
         for essay_id, grouped in itertools.groupby(
             records, key=lambda r: r.human_assessment.essay_id

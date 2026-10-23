@@ -1,0 +1,53 @@
+# SemEval-2013 Task 7, SciEntsBank, 5-way labels. Label definitions quote Dzikovska et al. (2013),
+# Section 2. DRAFT pending author review: the facet criteria and the decision list they feed
+# (extensions/aggregation.py) are LLM-derived from those definitions.
+assignment_type: short answer
+score_ranges:
+  overall: [0, 4]
+  per_criterion: [0, 1]
+label_type: nominal
+labels:
+  0: correct
+  1: contradictory
+  2: partially_correct_incomplete
+  3: irrelevant
+  4: non_domain
+source_dependent: false
+rubric_guidelines: |
+  Each student answer responds to one assessment question from one of 15 science domains and is
+  judged against the question's reference answer, a known correct answer. Read the question
+  together with the student answer: students often skip details that the question states or
+  implies, so such details need not be repeated in the answer.
+
+  Assign exactly one of these labels (Dzikovska et al., 2013):
+  0 — correct: the student answer is a complete and correct paraphrase of the reference answer.
+  1 — contradictory: the student answer explicitly contradicts the reference answer.
+  2 — partially_correct_incomplete: the student answer is a partially correct answer containing some but not all information from the reference answer.
+  3 — irrelevant: the student answer is talking about domain content but not providing the necessary information.
+  4 — non_domain: the student utterance does not include domain content, e.g., "I don't know", "what the book says", "you are stupid".
+criteria_aggregation: extensions.aggregation:semeval_5way
+criteria:
+  domain_content:
+    score_levels:
+    - score: 1
+      guideline: The answer includes domain content, talking about the subject matter of the question.
+    - score: 0
+      guideline: The answer includes no domain content, e.g., "I don't know", "what the book says", or remarks unrelated to the subject.
+  addresses_question:
+    score_levels:
+    - score: 1
+      guideline: The answer provides information that responds to what the question asks, whether that information is right, wrong, or incomplete.
+    - score: 0
+      guideline: The answer talks about domain content but does not provide the information the question asks for.
+  contradicts_reference:
+    score_levels:
+    - score: 1
+      guideline: The answer states something that explicitly contradicts the reference answer.
+    - score: 0
+      guideline: Nothing in the answer explicitly contradicts the reference answer.
+  complete:
+    score_levels:
+    - score: 1
+      guideline: The answer conveys all of the information in the reference answer, in its own words or relying on details the question already states.
+    - score: 0
+      guideline: The answer leaves out some of the information in the reference answer.

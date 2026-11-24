@@ -2,7 +2,8 @@
 
 Pins the DA/RA outcome shares quoted in the paper's RQ4 discussion and the "+Rev." column of its
 completion-token table, and checks that the counted outcomes are the branches the DA and RA runs
-actually took, by rebuilding every shipped final prediction from them.
+actually took, by rebuilding every shipped final prediction from them. Also pins the human
+evaluation of RA justifications: inter-annotator agreement and positive-label shares.
 """
 
 import os
@@ -19,6 +20,7 @@ from abaes_eval_fwk.experiment.eval.baseline.build_pool_average_baseline import 
     matched_source_records,
 )
 from abaes_eval_fwk.experiment.eval.eval_adapter import procedure_outcomes
+from abaes_eval_fwk.experiment.eval.metrics.annotation_agreement import save_annotation_agreement
 from abaes_eval_fwk.experiment.setup.rubric.rubric_loader import load_rubric
 from abaes_eval_fwk.templates import initialize
 from abaes_eval_fwk.utils.rounding import round_half_up
@@ -60,6 +62,33 @@ PAPER_REVIEW_TOKENS = {
     "neuralmagic-ent/Llama-3.3-70B-Instruct-FP8-dynamic": (1306, 5446),
     "Qwen/Qwen3.8-27B-FP8": (1060, 4147),
 }
+# Paper, human evaluation tables, in percent: (OPA, Gwet's AC1) before consensus, and the
+# positive-label shares of (Annotator 1, Annotator 2, consensus).
+PAPER_AGREEMENT = {
+    ("holistic", "rubric_consistency"): (95.24, 95.01),
+    ("holistic", "evidence_grounding"): (97.02, 96.90),
+    ("criterion", "rubric_consistency"): (98.81, 98.78),
+    ("criterion", "evidence_grounding"): (99.40, 99.40),
+}
+PAPER_POSITIVE_LABELS = {
+    ("holistic", "rubric_consistency"): (98.81, 96.43, 97.02),
+    ("holistic", "evidence_grounding"): (97.02, 98.81, 98.21),
+    ("criterion", "rubric_consistency"): (98.21, 99.40, 98.81),
+    ("criterion", "evidence_grounding"): (99.40, 100.00, 100.00),
+}
+# Paper, discussion of the human evaluation: the RA-H justifications behind its three examples
+# (prompt emphasis and broad error descriptors in ASAP 2.0 Set 1, 'patience' in ASAP AES Set 7).
+PAPER_EXAMPLES = [
+    ("ASAP 2.0 Set 1", "AAAVUP14319000032372"),
+    ("ASAP 2.0 Set 1", "AAAVUP14319000040194"),
+    ("ASAP 2.0 Set 1", "AAAVUP14319000109200"),
+    ("ASAP 2.0 Set 1", "AAAVUP14319000123843"),
+    ("ASAP 2.0 Set 1", "AAAVUP14319000143500"),
+    ("ASAP 2.0 Set 1", "AAAVUP14319000144238"),
+    ("ASAP AES Set 7", "18848"),
+    ("ASAP AES Set 7", "18902"),
+    ("ASAP AES Set 7", "18956"),
+]
 ARCHITECTURES = ("holistic", "criterion")
 
 
@@ -166,14 +195,14 @@ def test_outcomes_rebuild_every_shipped_final_prediction(
         assert final == row.pred_score, (row.dataset, row.essay_id)
 
 
-def adjudication_command(*args):
+def cli_command(*args):
     environment = os.environ.copy()
     source_path = str(Path(__file__).parents[1] / "src")
     environment["PYTHONPATH"] = os.pathsep.join(
         path for path in (source_path, environment.get("PYTHONPATH", "")) if path
     )
     return subprocess.run(
-        [sys.executable, "-m", "abaes_eval_fwk", "adjudication", *map(str, args)],
+        [sys.executable, "-m", "abaes_eval_fwk", *map(str, args)],
         capture_output=True,
         text=True,
         timeout=300,
@@ -184,7 +213,8 @@ def adjudication_command(*args):
 @pytest.mark.integration
 def test_adjudication_command_writes_the_same_outcomes(outcomes, tmp_path):
     benchmark = initialize(tmp_path / "study", "study")
-    result = adjudication_command(
+    result = cli_command(
+        "adjudication",
         benchmark,
         *(RESULTS / p for p in POOLS["holistic"]),
         "--reviews",
@@ -202,7 +232,7 @@ def test_adjudication_command_writes_the_same_outcomes(outcomes, tmp_path):
 
 @pytest.mark.integration
 def test_adjudication_command_needs_sources_or_reviews(tmp_path):
-    result = adjudication_command(initialize(tmp_path / "study", "study"))
+    result = cli_command("adjudication", initialize(tmp_path / "study", "study"))
     assert result.returncode == 1
     assert "needs pool source CSVs, --reviews, or both" in result.stderr
 
@@ -228,4 +258,141 @@ def test_shipped_disagreement_pools_match_the_recomputed_outcomes(outcomes, arch
     assert (merged.outcome == merged.Outcome).all()
     assert merged.normalized_disagreement.to_numpy() == pytest.approx(
         merged.Disagreement.to_numpy(), abs=5e-5
+    )
+
+
+def annotation_csv(architecture, annotation):
+    return (
+        RESULTS
+        / "RQ4"
+        / "annotations"
+        / architecture
+        / f"RQ4_{architecture}_review_based_adjudication_gemma_r_{annotation}.csv"
+    )
+
+
+@pytest.fixture(scope="module")
+def agreement(tmp_path_factory):
+    """Run what `abaes-eval-fwk agreement` runs for each architecture's annotations."""
+    output = tmp_path_factory.mktemp("agreement")
+    written = {}
+    for architecture in ARCHITECTURES:
+        paths = save_annotation_agreement(
+            output / architecture,
+            annotation_csv(architecture, "annotator_1"),
+            annotation_csv(architecture, "annotator_2"),
+            consensus_csv=annotation_csv(architecture, "final"),
+        )
+        written[architecture] = {
+            path.stem: pd.read_csv(path, dtype={"Essay ID": str}) for path in paths
+        }
+    return written
+
+
+@pytest.mark.parametrize(("architecture", "criterion"), list(PAPER_AGREEMENT))
+def test_inter_annotator_agreement_matches_the_paper(agreement, architecture, criterion):
+    table = agreement[architecture]["agreement"]
+    row = table[(table.Criterion == criterion) & (table.Dataset == "All items")].iloc[0]
+    assert row.Items == 168
+    assert (round(row["OPA (%)"], 2), round(row["Gwet AC1 (%)"], 2)) == PAPER_AGREEMENT[
+        (architecture, criterion)
+    ]
+
+
+@pytest.mark.parametrize(("architecture", "criterion"), list(PAPER_POSITIVE_LABELS))
+def test_positive_label_shares_match_the_paper(agreement, architecture, criterion):
+    table = agreement[architecture]["positive_labels"]
+    shares = table[(table.Criterion == criterion) & (table.Dataset == "All items")]
+    assert (
+        tuple(
+            round(shares.set_index("Annotation").Percent, 2)[
+                ["Annotator 1", "Annotator 2", "Consensus"]
+            ]
+        )
+        == PAPER_POSITIVE_LABELS[(architecture, criterion)]
+    )
+
+
+@pytest.mark.parametrize("architecture", ARCHITECTURES)
+def test_consensus_resolves_only_the_disagreements(agreement, architecture):
+    """Where the annotators agreed, the consensus label is theirs; every disagreement has one."""
+    first, second, final = (
+        pd.read_csv(annotation_csv(architecture, name), dtype={"essay_id": str})
+        for name in ("annotator_1", "annotator_2", "final")
+    )
+    disagreements = agreement[architecture]["disagreements"]
+    for criterion in ("rubric_consistency", "evidence_grounding"):
+        agreed = first[criterion] == second[criterion]
+        assert (final[criterion][agreed] == first[criterion][agreed]).all()
+        listed = disagreements[disagreements.Criterion == criterion]
+        assert set(zip(listed.Dataset, listed["Essay ID"], strict=True)) == set(
+            zip(first.dataset[~agreed], first.essay_id[~agreed], strict=True)
+        )
+    assert disagreements.Consensus.isin([0, 1]).all()
+
+
+def test_paper_examples_carry_the_annotations():
+    """The RA-H justifications the paper's discussion describes carry a reason and the labels
+    of the annotation files."""
+    shipped = pd.read_csv(annotation_csv("holistic", "examples"), dtype=str, keep_default_na=False)
+    assert sorted(zip(shipped.dataset, shipped.essay_id, strict=True)) == sorted(PAPER_EXAMPLES)
+    criteria = ["rubric_consistency", "evidence_grounding"]
+    labels = pd.concat(
+        [
+            pd.read_csv(annotation_csv("holistic", name), dtype=str)
+            .set_index(["dataset", "essay_id"])[criteria]
+            .add_prefix(f"{name}_")
+            for name in ("annotator_1", "annotator_2", "final")
+        ],
+        axis=1,
+    )
+    columns = list(labels.columns)
+    pd.testing.assert_frame_equal(
+        shipped.set_index(["dataset", "essay_id"])[columns].sort_index(),
+        labels.loc[sorted(PAPER_EXAMPLES)],
+    )
+    assert (shipped.reason != "").all()
+
+
+@pytest.mark.parametrize("architecture", ARCHITECTURES)
+def test_annotated_justifications_are_ra_final_assessments(architecture):
+    """The 168 annotated essays are RA final assessments: same human and final scores."""
+    shipped = pd.read_csv(
+        RESULTS
+        / "RQ4"
+        / architecture
+        / f"RQ4_{architecture}_review_based_adjudication_gemma_r.csv",
+        dtype={"essay_id": str},
+    )
+    for annotation in ("annotator_1", "annotator_2", "final"):
+        annotated = pd.read_csv(annotation_csv(architecture, annotation), dtype={"essay_id": str})
+        merged = annotated.merge(
+            shipped, on=["dataset", "essay_id"], suffixes=("", "_ra"), validate="one_to_one"
+        )
+        assert len(merged) == len(annotated) == 168
+        assert (merged.human_score == merged.human_score_ra).all()
+        assert (merged.pred_score == merged.pred_score_ra).all()
+
+
+@pytest.mark.integration
+def test_agreement_command_writes_the_same_tables(agreement, tmp_path):
+    result = cli_command(
+        "agreement",
+        initialize(tmp_path / "study", "study"),
+        annotation_csv("holistic", "annotator_1"),
+        annotation_csv("holistic", "annotator_2"),
+        "--consensus",
+        annotation_csv("holistic", "final"),
+        "--output",
+        tmp_path / "out",
+    )
+    assert result.returncode == 0, result.stderr
+    printed = [Path(line) for line in result.stdout.splitlines()]
+    assert [p.name for p in printed] == [
+        "agreement.csv",
+        "positive_labels.csv",
+        "disagreements.csv",
+    ]
+    pd.testing.assert_frame_equal(
+        pd.read_csv(printed[0]), agreement["holistic"]["agreement"], check_dtype=False
     )

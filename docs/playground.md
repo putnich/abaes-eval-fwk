@@ -79,6 +79,7 @@ Every command except `init` takes `benchmark.yaml` first and accepts repeatable
 | `compare <config> <baseline.csv> <variant.csv> [--allow-partial] [--alpha A]` | Paired Wilcoxon test between two runs |
 | `baseline <config> <csv>... [--output PATH]` | Pool-average baseline from prior assessments |
 | `adjudication <config> [<csv>...] [--reviews CSV...] [--output DIR]` | Count DA/RA outcomes and review tokens |
+| `agreement <config> <first.csv> <second.csv> [--consensus CSV] [--criteria COL...] [--output DIR]` | Inter-annotator agreement and positive-label shares of annotation CSVs |
 
 `run` without `--experiment` runs every experiment in declared order as one suite, tracked in
 `runs/suites/<suite_id>.json`. An experiment that reuses another schedules that dependency first.

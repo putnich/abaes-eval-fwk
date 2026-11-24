@@ -1,11 +1,11 @@
 ---
 name: compute-metrics
-description: Recompute NMAE/QWK/Pearson/Spearman metrics from a results CSV, compare two runs with a paired Wilcoxon test, build a pool-average baseline from prior assessments, or count DA/RA adjudication outcomes and review tokens
+description: Recompute NMAE/QWK/Pearson/Spearman metrics from a results CSV, compare two runs with a paired Wilcoxon test, build a pool-average baseline from prior assessments, count DA/RA adjudication outcomes and review tokens, or compute inter-annotator agreement (OPA, Gwet's AC1) of human justification annotations
 ---
 
 # Compute Metrics
 
-Wraps the framework's `metrics`/`compare`/`baseline`/`adjudication` subcommands — all four reload the rubrics and datasets declared in a `benchmark.yaml` and reuse the same scoring code `run` calls automatically after grading.
+Wraps the framework's `metrics`/`compare`/`baseline`/`adjudication`/`agreement` subcommands. The first four reload the rubrics and datasets declared in a `benchmark.yaml` and reuse the same scoring code `run` calls automatically after grading; `agreement` reads only annotation CSVs, the config just sets the default output directory.
 
 ## Usage
 
@@ -38,12 +38,17 @@ Wraps the framework's `metrics`/`compare`/`baseline`/`adjudication` subcommands 
    abaes-eval-fwk adjudication <config> <source1.csv> <source2.csv> ... [--reviews <reviews.csv> ...] [--threshold 0.2] [--output DIR]
    ```
    DA outcomes (agreement/disagreement) are recomputed from the pool sources with the run-time disagreement rule; RA outcomes (positive/mixed/negative) and review completion tokens per essay come from the reviews CSVs (`is_admissible` must be `1`/`0`). Writes `outcomes.csv`, `outcome_items.csv`, and — when the reviews record tokens — `review_tokens.csv` to `<DIR or output_dir/analysis/adjudication>/`.
-6. Report where each output file landed.
-7. Offer to display a summary table of the metrics/verdict in the terminal.
+6. **Two annotators' annotation CSVs → inter-annotator agreement** (human evaluation of justifications):
+   ```bash
+   abaes-eval-fwk agreement <config> <annotator_1.csv> <annotator_2.csv> [--consensus <final.csv>] [--criteria rubric_consistency evidence_grounding] [--output DIR]
+   ```
+   Each CSV has one row per `dataset` + `essay_id` and a `1`/`0` column per criterion; both annotators (and the consensus) must label the same items. Writes `agreement.csv` (OPA and Gwet's AC1 per criterion, in percent), `positive_labels.csv` (positive share per annotator and consensus), and `disagreements.csv` (items the annotators labelled differently) to `<DIR or output_dir/analysis/agreement>/`, each per dataset and over `All items`.
+7. Report where each output file landed.
+8. Offer to display a summary table of the metrics/verdict in the terminal.
 
 ## Gotcha: `--output` means different things per subcommand
 
-For `metrics` and `adjudication`, `--output` is a **directory** (for `metrics` the file becomes `<DIR>/<results_stem>/<experiment_id>.csv`). For `compare` and `baseline`, `--output` is the **exact destination file path**. Passing a bare filename to `metrics --output` or a bare directory to `compare --output`/`baseline --output` produces the wrong shape — always show the resolved command before running it.
+For `metrics`, `adjudication`, and `agreement`, `--output` is a **directory** (for `metrics` the file becomes `<DIR>/<results_stem>/<experiment_id>.csv`). For `compare` and `baseline`, `--output` is the **exact destination file path**. Passing a bare filename to `metrics --output` or a bare directory to `compare --output`/`baseline --output` produces the wrong shape — always show the resolved command before running it.
 
 ## Gotcha: dataset coverage and extensions
 

@@ -40,14 +40,16 @@ differs from that baseline in anything else. This keeps every comparison control
 study, grouped by research question: RQ1 retrieval, RQ2 specialization, RQ3 reasoning, and RQ4
 final-agent deliberation. Each row holds the dataset, essay ID, criterion, model, human and
 predicted scores, and the model's confidence, plus completion tokens (RQ1–RQ3) or the
-pool-average score (RQ4).
+pool-average score (RQ4). `RQ4/annotations/` holds two experts' labels, before and after
+consensus, for 168 RA justifications per architecture.
 
 From these files alone, without calling any model, the framework recomputes:
 
 - the evaluation metrics of each experiment, per dataset and averaged;
 - the paired significance tests between experiments, with effect sizes;
 - the RQ4 pool-average baselines;
-- the RQ4 DA and RA outcome shares and review token costs.
+- the RQ4 DA and RA outcome shares and review token costs;
+- the inter-annotator agreement and positive-label shares of the human evaluation.
 
 Metrics and tests compare predictions with the official human scores, so first download the
 three public corpora ([instructions](docs/datasets.md#downloading-the-benchmark-corpora)).
@@ -62,8 +64,9 @@ abaes-eval-fwk compare study/benchmark.yaml \
   results/study/RQ1/holistic/RQ1_holistic_hybrid_llama.csv --output analysis/rq1.csv
 ```
 
-`tests/test_replication_package.py` pins the RQ4 outcome shares and review token costs, and checks
-that every shipped final score follows from its counted outcome.
+`tests/test_replication_package.py` pins the RQ4 outcome shares, review token costs, and
+human-evaluation agreement, and checks that every shipped final score follows from its counted
+outcome.
 
 ## Install
 
@@ -151,6 +154,7 @@ versions changed.
 | `compare <config> <first.csv> <second.csv>` | Per-dataset Wilcoxon tests between two runs |
 | `baseline <config> <csv>...` | A pool-average baseline from initial assessments |
 | `adjudication <config> <csv>... --reviews <csv>...` | DA and RA outcome counts and review tokens |
+| `agreement <config> <first.csv> <second.csv> [--consensus <csv>]` | Inter-annotator agreement (OPA, Gwet's AC1) and positive-label shares |
 
 ## Extensions
 

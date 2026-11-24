@@ -19,6 +19,10 @@ results/study/
     RQ4_<arch>_review_based_adjudication_gemma_r.csv         RA
   RQ4/review/{holistic,criterion}/RQ4_<arch>_review_gemma_r_<source_model>.csv   RA review verdicts
   RQ4/disagreement/{holistic,criterion}/RQ4_<arch>_disagreement_pool_gemma_r.csv DA pool scores and outcome
+  RQ4/annotations/{holistic,criterion}/RQ4_<arch>_review_based_adjudication_gemma_r_{annotator_1,annotator_2,final}.csv
+                                                        human annotations of RA justifications
+  RQ4/annotations/holistic/RQ4_holistic_review_based_adjudication_gemma_r_examples.csv
+                                                        justifications the paper discusses, with reasons
   samples/rq4_review_demo_<arch>.csv                    sample reviews with full justifications and reasoning
 ```
 
@@ -29,8 +33,8 @@ results/study/
   its best RQ2/RQ3 configuration: `llama`, `deepseek_r`, `qwen_r` (holistic) and `llama`,
   `deepseek_nr`, `qwen_r` (criterion).
 
-`review/`, `disagreement/`, and `samples/` hold no graded scores; skip them when recomputing
-metrics.
+`review/`, `disagreement/`, `annotations/`, and `samples/` hold no graded scores; skip them when
+recomputing metrics.
 
 ## Setup
 
@@ -72,7 +76,8 @@ dataset-equal average. Each input gets its own folder under `--output`, named af
 every file can be recomputed into one directory:
 
 ```bash
-find results/study \( -path '*/review/*' -o -path '*/disagreement/*' -o -path '*/samples/*' \) -prune \
+find results/study \( -path '*/review/*' -o -path '*/disagreement/*' -o -path '*/annotations/*' \
+  -o -path '*/samples/*' \) -prune \
   -o -name '*.csv' -print | while read -r csv; do
   abaes-eval-fwk metrics study/benchmark.yaml "$csv" --output analysis/metrics
 done
@@ -160,3 +165,57 @@ Expected `All items` and `Average` values (the reported values):
 `tests/test_replication_package.py` pins these values. It also checks that resolving each pool
 from its counted outcome, with Gemma 4's RQ3 assessment as the independent one, rebuilds every
 final score in the DA and RA CSVs.
+
+## RQ4 justification annotations
+
+Two experts independently annotated the RA final justifications of the same 168 essays per
+architecture (stratified by human score level, up to five essays per level and dataset), with
+the final agent's two review criteria:
+
+- `rubric_consistency`: the justification supports the predicted score and matches the rubric's
+  guidelines for that score level.
+- `evidence_grounding`: the justification's claims about the essay are supported by the essay
+  text.
+
+Both are `1` or `0`. `annotator_1` and `annotator_2` hold each expert's independent labels;
+`final` holds the labels after one consensus round, in which every disagreement was resolved.
+Rows also carry `score_range`, `human_score`, `pred_score`, the justification, and, in criterion
+files, `pred_criterion_scores`. Essay texts are not included; join on `dataset` and `essay_id`
+with the downloaded corpora.
+
+```bash
+for arch in holistic criterion; do
+  base=results/study/RQ4/annotations/$arch/RQ4_${arch}_review_based_adjudication_gemma_r
+  abaes-eval-fwk agreement study/benchmark.yaml "${base}_annotator_1.csv" "${base}_annotator_2.csv" \
+    --consensus "${base}_final.csv" --output analysis/agreement_$arch
+done
+```
+
+Each output directory contains:
+
+- `agreement.csv`: OPA and Gwet's AC1 between the two annotators, per criterion, per dataset and
+  over `All items`.
+- `positive_labels.csv`: the share of positive labels of each annotator and of the consensus.
+- `disagreements.csv`: every item the annotators labelled differently, with the consensus label.
+
+Expected `All items` values (the reported values, in percent):
+
+| | RA-H RC | RA-H EG | RA-C RC | RA-C EG |
+| --- | --- | --- | --- | --- |
+| OPA | 95.24 | 97.02 | 98.81 | 99.40 |
+| Gwet's AC1 | 95.01 | 96.90 | 98.78 | 99.40 |
+| Positive, annotator 1 | 98.81 | 97.02 | 98.21 | 99.40 |
+| Positive, annotator 2 | 96.43 | 98.81 | 99.40 | 100.00 |
+| Positive, consensus | 97.02 | 98.21 | 98.81 | 100.00 |
+
+`holistic/RQ4_holistic_review_based_adjudication_gemma_r_examples.csv` holds the nine RA-H
+justifications behind the paper's discussion of the human evaluation. `reason` names the
+observation each one illustrates: reliance on the ASAP 2.0 Set 1 prompt's introduction, body, and
+conclusion requirement; ASAP 2.0 Set 1's broad error descriptors across adjacent score levels; and
+ASAP AES Set 7 'patience'/'patient' confusions the human score overlooks. Each row has the item's
+context columns, both annotators' labels (`annotator_<n>_rubric_consistency`,
+`annotator_<n>_evidence_grounding`), and the consensus labels (`final_*`).
+
+`tests/test_replication_package.py` pins these values, checks that every annotated essay is an RA
+final assessment with the same human and final scores, and that the paper examples carry the
+annotation files' labels.

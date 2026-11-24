@@ -40,6 +40,7 @@ def _parser() -> argparse.ArgumentParser:
         ("compare", "Compare paired results with Wilcoxon tests"),
         ("baseline", "Average prior assessments using rubric aggregation"),
         ("adjudication", "Count DA/RA outcomes and review tokens from prior assessments"),
+        ("agreement", "Inter-annotator agreement and positive labels from annotation CSVs"),
     ]:
         sub = commands.add_parser(name, help=help_text)
         sub.add_argument("config", type=Path)
@@ -100,7 +101,18 @@ def _parser() -> argparse.ArgumentParser:
                 default=0.2,
                 help="DA disagreement threshold, as the experiment's disagreement_threshold",
             )
-        if name in {"metrics", "compare", "baseline", "adjudication"}:
+        if name == "agreement":
+            sub.add_argument("first", type=Path, help="The first annotator's annotation CSV")
+            sub.add_argument("second", type=Path, help="The second annotator's annotation CSV")
+            sub.add_argument(
+                "--consensus", type=Path, help="Annotation CSV of the labels after consensus"
+            )
+            sub.add_argument(
+                "--criteria",
+                nargs="+",
+                help="The 1/0 annotation columns (default: rubric_consistency evidence_grounding)",
+            )
+        if name in {"metrics", "compare", "baseline", "adjudication", "agreement"}:
             sub.add_argument("--output", type=Path)
     worker = commands.add_parser("_worker", help=argparse.SUPPRESS)
     worker.add_argument("request", type=Path)
@@ -284,6 +296,21 @@ def main(argv: list[str] | None = None) -> int:
             destination = args.output or output / "adjudication"
             for path in procedure_outcomes(
                 args.sources, args.reviews, datasets, destination, threshold=args.threshold
+            ):
+                print(path)
+        elif args.command == "agreement":
+            from abaes_eval_fwk.experiment.eval.metrics.annotation_agreement import (
+                DEFAULT_CRITERIA,
+                save_annotation_agreement,
+            )
+
+            destination = args.output or output / "agreement"
+            for path in save_annotation_agreement(
+                destination,
+                args.first,
+                args.second,
+                consensus_csv=args.consensus,
+                criteria=args.criteria or DEFAULT_CRITERIA,
             ):
                 print(path)
         return 0

@@ -16,13 +16,13 @@ setting changes, where a run can fail, and which code to open when extending the
 
 ```mermaid
 flowchart TB
-    cli["cli.py<br/>init · validate · prepare · run<br/>metrics · compare · baseline · adjudication"]
+    cli["cli.py<br/>init · validate · prepare · run<br/>metrics · compare · baseline ·<br/>adjudication · agreement"]
     conf["configuration.py + config/<br/>load, merge, validate"]
     runner["runner.py<br/>worker process per experiment,<br/>manifest, provenance"]
     subgraph experiment["experiment/"]
         setup["setup/<br/>datasets, rubrics,<br/>sampling, calibration, reuse"]
         result["result/<br/>CSV writer"]
-        eval["eval/<br/>metrics, Wilcoxon,<br/>pool-average baseline,<br/>procedure outcomes"]
+        eval["eval/<br/>metrics, Wilcoxon,<br/>pool-average baseline,<br/>procedure outcomes,<br/>annotation agreement"]
     end
     subgraph core["core/"]
         grader["grader/<br/>LangGraph workflow,<br/>concurrent orchestrator"]

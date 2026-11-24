@@ -34,9 +34,9 @@ criteria:
     - score: 3
       guideline: Shows some organization.
     - score: 2
-      guideline: Shows little or no evidence of organization.
+      guideline: Shows little evidence of organization.
     - score: 1
-      guideline: Shows little or no evidence of organization.
+      guideline: Shows no evidence of organization.
   style:
     score_levels:
     - score: 6

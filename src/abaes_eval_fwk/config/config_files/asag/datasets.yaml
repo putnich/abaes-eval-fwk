@@ -74,9 +74,55 @@ datasets:
   rubric: rubrics/mohler.yaml
 
 # ASAP-SAS (https://www.kaggle.com/c/asap-sas) is read by extensions.datasets:asap_sas, one entry
-# per essay set, once its rubric is written from the Kaggle set documents, e.g.:
+# per set. Its rubrics are the official holistic ones, with no criteria, so enable these entries
+# only for holistic experiments (restrict the others with their `datasets:`).
 # - name: ASAP SAS Set 1
 #   loader: extensions.datasets:asap_sas
 #   data: data/ASAP_SAS
 #   set_id: "1"
 #   rubric: rubrics/asap_sas_set_1.yaml
+# - name: ASAP SAS Set 2
+#   loader: extensions.datasets:asap_sas
+#   data: data/ASAP_SAS
+#   set_id: "2"
+#   rubric: rubrics/asap_sas_set_2.yaml
+# - name: ASAP SAS Set 3
+#   loader: extensions.datasets:asap_sas
+#   data: data/ASAP_SAS
+#   set_id: "3"
+#   rubric: rubrics/asap_sas_set_3.yaml
+# - name: ASAP SAS Set 4
+#   loader: extensions.datasets:asap_sas
+#   data: data/ASAP_SAS
+#   set_id: "4"
+#   rubric: rubrics/asap_sas_set_4.yaml
+# - name: ASAP SAS Set 5
+#   loader: extensions.datasets:asap_sas
+#   data: data/ASAP_SAS
+#   set_id: "5"
+#   rubric: rubrics/asap_sas_set_5.yaml
+# - name: ASAP SAS Set 6
+#   loader: extensions.datasets:asap_sas
+#   data: data/ASAP_SAS
+#   set_id: "6"
+#   rubric: rubrics/asap_sas_set_6.yaml
+# - name: ASAP SAS Set 7
+#   loader: extensions.datasets:asap_sas
+#   data: data/ASAP_SAS
+#   set_id: "7"
+#   rubric: rubrics/asap_sas_set_7.yaml
+# - name: ASAP SAS Set 8
+#   loader: extensions.datasets:asap_sas
+#   data: data/ASAP_SAS
+#   set_id: "8"
+#   rubric: rubrics/asap_sas_set_8.yaml
+# - name: ASAP SAS Set 9
+#   loader: extensions.datasets:asap_sas
+#   data: data/ASAP_SAS
+#   set_id: "9"
+#   rubric: rubrics/asap_sas_set_9.yaml
+# - name: ASAP SAS Set 10
+#   loader: extensions.datasets:asap_sas
+#   data: data/ASAP_SAS
+#   set_id: "10"
+#   rubric: rubrics/asap_sas_set_10.yaml

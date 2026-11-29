@@ -1,0 +1,34 @@
+# Source: ASAP-SAS, Kaggle — https://www.kaggle.com/c/asap-sas (Data Set #5,
+# Data_Set_Descriptions.zip). Prompt, stimulus, and scoring rubric transcribed from the set's
+# ReadMeFirst document, spelling as published; sentences pointing to material not included
+# (scored sample responses) are left out. The official rubric is holistic: no criteria.
+# The rubric's list of acceptable answers is `reference_answer`, which the asap_sas loader
+# gives the model as the question's reference answer.
+assignment_type: short answer
+score_ranges:
+  overall: [0, 3]
+source_dependent: false
+source_text: ''
+prompt: |
+  Starting with mRNA leaving the nucleus, list and describe four major steps involved in protein synthesis.
+reference_answer: |
+  Key Elements:
+  - mRNA exits nucleus via nuclear pore.
+  - mRNA travels through the cytoplasm to the ribosome or enters the rough endoplasmic reticulum.
+  - mRNA bases are read in triplets called codons (by rRNA).
+  - tRNA carrying the complementary (U=A, C+G) anticodon recognizes the complementary codon of the mRNA.
+  - The corresponding amino acids on the other end of the tRNA are bonded to adjacent tRNA’s amino acids.
+  - A new corresponding amino acid is added to the tRNA.
+  - Amino acids are linked together to make a protein beginning with a START codon in the P site (initiation).
+  - Amino acids continue to be linked until a STOP codon is read on the mRNA in the A site (elongation and termination).
+rubric_guidelines: |
+  Rubric for Protein Synthesis
+  Rubric:
+  3 points
+  Four key elements
+  2 points
+  Three key elements
+  1 point
+  One or two key elements
+  0 points
+  Other

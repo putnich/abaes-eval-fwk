@@ -24,6 +24,8 @@ runs/
 analysis/
 **/data/datasets/
 ELLIPSE-Corpus/
+# Corpora downloaded into the repo root (see docs/datasets.md).
+/data/
 
 # Only results/study is tracked under results/.
 results/*

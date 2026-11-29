@@ -49,6 +49,10 @@ SLOTS: dict[str, tuple[frozenset[str], frozenset[str]]] = {
         _COMMON_REQUIRED | {"criterion_guidelines"},
     ),
 }
+# Plain text, not templates: the heading above the few-shot examples (`examples_block`) and the
+# grading-step sentence that says what they are for (`examples_comparison_step`). Both are sent
+# only when retrieval supplies examples.
+WORDING: tuple[str, ...] = ("examples_heading", "examples_step")
 
 
 def placeholders(template: str, slot: str) -> set[str]:
@@ -70,10 +74,16 @@ class PromptsConfig:
 
     holistic: str
     criterion_specialized: str
+    examples_heading: str
+    examples_step: str
 
     def __post_init__(self) -> None:
         for slot in SLOTS:
             self._validate(slot, getattr(self, slot))
+        for key in WORDING:
+            value = getattr(self, key)
+            if not isinstance(value, str) or not value.strip():
+                raise ValueError(f"prompts.{key} must be nonempty text")
 
     @staticmethod
     def _validate(slot: str, template: str) -> None:

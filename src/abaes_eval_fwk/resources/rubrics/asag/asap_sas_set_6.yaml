@@ -1,0 +1,37 @@
+# Source: ASAP-SAS, Kaggle — https://www.kaggle.com/c/asap-sas (Data Set #6,
+# Data_Set_Descriptions.zip). Prompt, stimulus, and scoring rubric transcribed from the set's
+# ReadMeFirst document, spelling as published; sentences pointing to material not included
+# (scored sample responses) are left out. The official rubric is holistic: no criteria.
+# The rubric's list of acceptable answers is `reference_answer`, which the asap_sas loader
+# gives the model as the question's reference answer.
+assignment_type: short answer
+score_ranges:
+  overall: [0, 3]
+source_dependent: false
+source_text: ''
+prompt: |
+  List and describe three processes used by cells to control the movement of substances across the cell membrane.
+reference_answer: |
+  Key Elements:
+  - Selective permeability is used by the cell membrane to allow certain substances to move across.
+  - Passive transport occurs when substances move from an area of higher concentration to an area of lower concentration.
+  - Osmosis is the diffusion of water across the cell membrane.
+  - Facilitated diffusion occurs when the membrane controls the pathway for a particle to enter or leave a cell.
+  - Active transport occurs when a cell uses energy to move a substance across the cell membrane, and/or a substance moves from an area of low to high concentration, or against the concentration gradient.
+  - Pumps are used to move charged particles like sodium and potassium ions through membranes using energy and carrier proteins.
+  - Membrane-assisted transport occurs when the membrane of the vesicle fuses with the cell membrane forcing large molecules out of the cell as in exocytosis.
+  - Membrane-assisted transport occurs when molecules are engulfed by the cell membrane as in endocytosis.
+  - Membrane-assisted transport occurs when vesicles are formed around large molecules as in phagocytosis.
+  - Membrane-assisted transport occurs when vesicles are formed around liquid droplets as in pinocytosis.
+  - Protein channels or channel proteins allow for the movement of specific molecules or substances into or out of the cell.
+rubric_guidelines: |
+  Rubric for Cell Membrane
+  Rubric:
+  3 points
+  Three key elements
+  2 points
+  Two key elements
+  1 point
+  One key element
+  0 points
+  Other

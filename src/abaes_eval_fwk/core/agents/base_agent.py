@@ -19,6 +19,7 @@ from langchain_core.runnables import Runnable
 from pydantic import BaseModel
 
 from abaes_eval_fwk.config.llm_config import Reasoning
+from abaes_eval_fwk.config.prompts_config import default_prompts_config
 from abaes_eval_fwk.core.agents.schemas.results import GradingResponse
 from abaes_eval_fwk.core.llm.llm_loader import structured_output
 from abaes_eval_fwk.core.models.assessment import HumanAssessment, LLMAssessment, TokenUsage
@@ -99,6 +100,9 @@ class BaseAgent(ABC):
     """Provide prompt execution, retries, JSON parsing, and token tracking."""
 
     _conversation_logger: ConversationLogger | None = None
+    # How few-shot examples are introduced; the grader sets a project's `prompts.yaml` wording.
+    examples_heading: str = default_prompts_config().examples_heading
+    examples_step: str = default_prompts_config().examples_step
     _attempt_number: int = 0  # 0 = first attempt; set by _attempt_with_retry before each retry
     # Every response this grading call consumed, including attempts whose result was discarded; a
     # failed parse or an out-of-range score still cost tokens, so they are not dropped.
@@ -245,13 +249,12 @@ class BaseAgent(ABC):
             attempt_inputs = {
                 **inputs,
                 "examples_block": (
-                    f"\nReference examples:\n\n{truncated_examples}" if truncated_examples else ""
-                ),
-                "examples_comparison_step": (
-                    " Also compare it against the reference examples provided to calibrate "
-                    "your judgment."
+                    f"\n{self.examples_heading}\n\n{truncated_examples}"
                     if truncated_examples
                     else ""
+                ),
+                "examples_comparison_step": (
+                    f" {self.examples_step}" if truncated_examples else ""
                 ),
                 "brevity_instruction": _BREVITY_INSTRUCTION if brevity else "",
             }

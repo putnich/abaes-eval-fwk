@@ -114,9 +114,12 @@ hf download nkazi/MohlerASAG --repo-type dataset --local-dir data/MohlerASAG
 - **ASAP-SAS** comes from Kaggle's [Short Answer Scoring](https://www.kaggle.com/c/asap-sas)
   competition (`kaggle competitions download -c asap-sas -p data/ASAP_SAS`, then unzip). The
   `asap_sas` loader reads `train.tsv` and scores the public leaderboard with
-  `public_leaderboard_solution.csv`. The template ships no ASAP-SAS rubrics: write one per set from
-  the competition's set descriptions, then enable that set's commented entry in
-  `config/datasets.yaml`.
+  `public_leaderboard_solution.csv`. The template's `rubrics/asap_sas_set_{1..10}.yaml` transcribe
+  each set's prompt, stimulus, and scoring rubric from the competition's set descriptions. The
+  loader gives each set's prompt as its question, and the rubric's list of acceptable answers
+  (`reference_answer`, sets 1, 2, 5, 6, and 10) as its reference answer. Those rubrics are
+  holistic, with no criteria, so enable a set's commented entry in `config/datasets.yaml` only
+  for holistic experiments.
 
 Calibration answers come from each corpus's train split, up to `calibration.max_per_score` per
 question and label. Evaluation answers come from the test split the entry names, so no test answer

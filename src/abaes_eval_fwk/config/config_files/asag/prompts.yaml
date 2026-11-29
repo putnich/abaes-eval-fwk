@@ -1,6 +1,7 @@
 # Short-answer grading templates. They differ from the essay defaults in quoting the question and
-# its reference answers, and in stating the allowed scores with `scale_description`, which lists
-# the numbered labels of a nominal rubric. See docs/configuration.md for every placeholder.
+# its reference answers, in stating the allowed scores with `scale_description`, which lists the
+# numbered labels of a nominal rubric, and in naming the few-shot examples as scored examples.
+# See docs/configuration.md for every placeholder.
 prompts:
   # Single-agent grading against the whole rubric.
   holistic: |-
@@ -56,3 +57,7 @@ prompts:
     2. Compare the answer against the criterion score level guidelines to determine which score it most closely resembles for {criterion_label}.{reference_comparison_step}{examples_comparison_step} Evaluate only {criterion_label} criterion — ignore strengths or weaknesses in other dimensions.{source_verification_step}
     3. Compare against adjacent criterion score level guidelines to verify the score determined in step 2.
     4. Assign a score within {score_min}–{score_max}. Provide a brief justification of your grading decision, grounded in the rubric criterion's score-level guidelines and specific evidence from the answer.{brevity_instruction}
+
+  # The reference answer shows correct content; these say the examples show the raters' strictness.
+  examples_heading: "Scored examples (other students' answers with the score or label human raters gave each one; they show how strictly the raters apply the rubric, not what the correct content is):"
+  examples_step: Also compare it with the scored examples, and grade as strictly or as leniently as the raters who scored them did.

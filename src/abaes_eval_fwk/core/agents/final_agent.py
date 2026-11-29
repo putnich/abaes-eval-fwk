@@ -333,10 +333,10 @@ def pool_average_score(item: _GradingItem) -> int:
     return pool_score([a.score.rounded_score for a in item.assessments], item.nominal)
 
 
-def _examples_block(own_record: GradingRecord | None) -> str:
-    """The reference-examples text the reused independent assessment was made with, formatted for the disagreement template — empty when there is none."""
+def _examples_block(own_record: GradingRecord | None, heading: str) -> str:
+    """The reference-examples text the reused independent assessment was made with, formatted for the disagreement template under `heading` — empty when there is none."""
     examples_text = own_record.examples_text if own_record else ""
-    return f"\n\nReference examples:\n\n{examples_text}" if examples_text else ""
+    return f"\n\n{heading}\n\n{examples_text}" if examples_text else ""
 
 
 class BaseFinalAgent(BaseAgent, ABC):
@@ -658,7 +658,7 @@ class CriterionStructure(BaseFinalAgent):
                         "rubric_guidelines": guidelines,
                         "score_min": scale.min,
                         "score_max": scale.max,
-                        "examples_block": _examples_block(own_record),
+                        "examples_block": _examples_block(own_record, self.examples_heading),
                     },
                     independent=own_record.llm_assessment if own_record else None,
                 )
@@ -725,7 +725,7 @@ class HolisticStructure(BaseFinalAgent):
                     "assignment_prompt": common_inputs["assignment_prompt"],
                     "reference_answer": common_inputs["reference_answer"],
                     "student_work": common_inputs["student_work"],
-                    "examples_block": _examples_block(own_record),
+                    "examples_block": _examples_block(own_record, self.examples_heading),
                 },
                 independent=own_record.llm_assessment if own_record else None,
                 labels=rubric.labels if rubric.is_nominal else {},

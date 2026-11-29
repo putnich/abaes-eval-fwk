@@ -20,6 +20,7 @@ from abaes_eval_fwk.config.llm_config import LLMConfig
 from abaes_eval_fwk.config.metrics_config import MetricsConfig
 from abaes_eval_fwk.config.prompts_config import (
     SLOTS,
+    WORDING,
     PromptsConfig,
     default_prompts_config,
     read_template,
@@ -365,12 +366,13 @@ def prompts_config(spec: dict, base_dir: str | Path | None = None) -> PromptsCon
     """
     if not isinstance(spec, dict):
         raise ValueError("prompts must be a mapping of template slot to template")
-    _keys(spec, set(SLOTS), "prompts")
+    _keys(spec, set(SLOTS) | set(WORDING), "prompts")
     defaults = default_prompts_config()
     resolved = {
         slot: read_template(spec[slot], slot, base_dir) if slot in spec else defaults.for_slot(slot)
         for slot in SLOTS
     }
+    resolved |= {key: spec.get(key, getattr(defaults, key)) for key in WORDING}
     return PromptsConfig(**resolved)
 
 

@@ -163,6 +163,12 @@ grading step that compares the answer with them. Both are empty for an essay set
 `scale_description` states the allowed scores: the range on an ordinal scale, or the numbered
 class labels of a nominal rubric.
 
+Two plain-text keys word the few-shot examples, when retrieval supplies any:
+`examples_heading` is the line above them in `examples_block` (default `Reference examples:`),
+and `examples_step` is the sentence `examples_comparison_step` adds to the grading step. The
+`asag` template calls them scored examples, so the model can tell them from the reference answer.
+Final agents use `examples_heading` too.
+
 `student_work`, `score_min`, `score_max`, `examples_block`, and the slot's own guidelines are
 required. Unknown or missing placeholders fail at load time. The resolved text is part of the run
 identity, so editing a prompt makes a new experiment and blocks `--resume` of earlier runs.

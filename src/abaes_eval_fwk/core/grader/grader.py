@@ -161,6 +161,12 @@ def build_graph(ctx: _RunContext, checkpointer: BaseCheckpointSaver | None = Non
     """Compile the workflow for one experiment type."""
     experiment = ctx.experiment
 
+    def _worded(agent):
+        """Introduce the agent's few-shot examples with the project's `prompts.yaml` wording."""
+        agent.examples_heading = experiment.prompts.examples_heading
+        agent.examples_step = experiment.prompts.examples_step
+        return agent
+
     def node_holistic(state: GradingState) -> GradingState:
         """HOLISTIC: grade the submission with a single LLM call."""
         rubric = state["rubric"]
@@ -172,7 +178,7 @@ def build_graph(ctx: _RunContext, checkpointer: BaseCheckpointSaver | None = Non
             human_assessment,
             rubric.holistic_criterion(),
         )
-        llm_assessment = HolisticGradingAgent(experiment.prompts.holistic).grade(
+        llm_assessment = _worded(HolisticGradingAgent(experiment.prompts.holistic)).grade(
             rubric,
             human_assessment,
             ctx.llm,
@@ -191,8 +197,8 @@ def build_graph(ctx: _RunContext, checkpointer: BaseCheckpointSaver | None = Non
         """Grade one submission with its criterion-specific specialist."""
         rubric = state["rubric"]
         human_assessment = state["human_assessment"]
-        specialist = SpecialistAgent(
-            human_assessment.criterion, experiment.prompts.criterion_specialized
+        specialist = _worded(
+            SpecialistAgent(human_assessment.criterion, experiment.prompts.criterion_specialized)
         )
         reference_examples = _get_reference_examples(
             rubric,
@@ -227,7 +233,7 @@ def build_graph(ctx: _RunContext, checkpointer: BaseCheckpointSaver | None = Non
         rubric = state["rubric"]
         human_assessment = state["human_assessment"]
         is_criterion = state.get("is_criterion", False)
-        agent = (
+        agent = _worded(
             FinalAgentVariantFactory(is_criterion)
             .produce(experiment.final_agent_procedure)
             .produce()

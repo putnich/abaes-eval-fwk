@@ -10,8 +10,15 @@ from abaes_eval_fwk.core.models.rubric import Rubric, Scale
 _SCORE_HEADER_RE = re.compile(r"(--- (?:Score \d+|Label \d+: [^\n]*?) ---)")
 
 REFERENCE_COMPARISON_STEP = (
-    " Compare it with the reference answer as well: decide whether it states the same content, "
-    "possibly in other words, and note what it omits or contradicts."
+    " Compare it with the reference answer as well, to judge its content: decide whether it "
+    "states the same content, possibly in other words, and note what it omits or contradicts. "
+    "The rubric, not the reference answer, decides how much an omission costs."
+)
+# The reference answer shows correct content; the scored examples, when retrieval adds them,
+# show how human raters apply the rubric. The heading keeps the two apart.
+_REFERENCE_ROLE = (
+    "not a scored example; a student may word it differently, and the rubric decides how much "
+    "of it each score requires"
 )
 
 
@@ -78,9 +85,13 @@ def reference_answer_block(question: Question | None) -> str:
     if not answers:
         return ""
     if len(answers) == 1:
-        return f'\n\nReference answer:\n"""\n{answers[0]}\n"""'
+        heading = f"Reference answer (correct content for this question, {_REFERENCE_ROLE})"
+        return f'\n\n{heading}:\n"""\n{answers[0]}\n"""'
     numbered = "\n".join(f"{i}. {answer}" for i, answer in enumerate(answers, start=1))
-    return f'\n\nReference answers (each one is a correct answer):\n"""\n{numbered}\n"""'
+    heading = (
+        f"Reference answers (each one is a correct answer to this question, {_REFERENCE_ROLE})"
+    )
+    return f'\n\n{heading}:\n"""\n{numbered}\n"""'
 
 
 def question_inputs(rubric: Rubric, question: Question | None) -> dict[str, str]:

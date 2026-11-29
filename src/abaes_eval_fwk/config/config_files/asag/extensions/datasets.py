@@ -10,6 +10,7 @@ import logging
 from pathlib import Path
 
 import pandas as pd
+import yaml
 
 from abaes_eval_fwk.utils.rounding import round_half_up
 
@@ -193,8 +194,22 @@ def _asap_sas_file(root: Path, name: str, columns: set[str], **read) -> pd.DataF
     return frame
 
 
+def _asap_sas_question(dataset) -> tuple[str, tuple[str, ...]]:
+    """One set's question and reference answer, read from its rubric's `prompt` and `reference_answer`."""
+    rubric = yaml.safe_load(Path(dataset.rubric_path).read_text(encoding="utf-8")) or {}
+    question = str(rubric.get("prompt") or "").strip()
+    if not question:
+        raise ValueError(f"{dataset.label}: rubric {dataset.rubric_path} has no prompt")
+    reference = str(rubric.get("reference_answer") or "").strip()
+    return question, (reference,) if reference else ()
+
+
 def asap_sas(*, dataset, data_path):
-    """ASAP-SAS, all ten sets; `set_id` in `datasets.yaml` keeps one. Train is scored by Score1, the public leaderboard by its released solution."""
+    """ASAP-SAS, all ten sets; `set_id` in `datasets.yaml` keeps one. Train is scored by Score1, the public leaderboard by its released solution.
+
+    With a `set_id`, the set's rubric supplies its question and, when the rubric has one, its
+    `reference_answer`, so the model sees the official acceptable answers as the reference.
+    """
     root = _require_path(dataset, data_path)
     read = {"sep": "\t", "encoding": "latin-1", "dtype": {"Id": "string"}}
     train = _asap_sas_file(root, ASAP_SAS_TRAIN, {"Id", "EssaySet", "Score1", "EssayText"}, **read)
@@ -210,7 +225,7 @@ def asap_sas(*, dataset, data_path):
     )
     frames = [train.assign(split=TRAIN), test.assign(split="test")]
     df = pd.concat(frames, ignore_index=True)
-    return pd.DataFrame(
+    frame = pd.DataFrame(
         {
             "essay_id": df["Id"].astype(str),
             "set_id": df["EssaySet"].astype(str),
@@ -218,4 +233,14 @@ def asap_sas(*, dataset, data_path):
             "human_score": pd.to_numeric(df["Score1"]),
             "split": df["split"],
         }
+    )
+    set_id = getattr(dataset, "subset_id", None)
+    if set_id is None:
+        return frame
+    frame = frame[frame["set_id"] == str(set_id)].reset_index(drop=True)
+    question, reference = _asap_sas_question(dataset)
+    return frame.assign(
+        question_id=f"asap_sas_set_{set_id}",
+        question=question,
+        reference_answers=[reference] * len(frame),
     )

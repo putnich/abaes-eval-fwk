@@ -11,8 +11,9 @@ import numpy as np
 import pandas as pd
 import pytest
 
+from abaes_eval_fwk.config.prompts_config import default_prompts_config
 from abaes_eval_fwk.config.retrieval_config import ExamplesSelection, RetrievalConfig
-from abaes_eval_fwk.configuration import load_config
+from abaes_eval_fwk.configuration import load_config, prompts_config
 from abaes_eval_fwk.core.agents.base_agent import TokenUsageCallback
 from abaes_eval_fwk.core.agents.final_agent import (
     AdjudicationFinalHolisticAgent,
@@ -170,7 +171,8 @@ def test_question_inputs_fall_back_to_the_rubric_prompt_for_an_essay_set(rubric)
     values = question_inputs(rubric, Q2)
     assert values["assignment_prompt"] == Q2.text
     assert "1. A bar turning on a fulcrum.\n2. A simple machine." in values["reference_answer"]
-    assert values["reference_comparison_step"]
+    assert "not a scored example" in values["reference_answer"]
+    assert "The rubric, not the reference answer" in values["reference_comparison_step"]
 
 
 def test_scale_description_lists_the_labels_of_a_nominal_rubric(rubric):
@@ -402,6 +404,16 @@ def test_the_asag_template_validates_without_its_data(tmp_path):
     assert config.sampling.evaluation_strategy == "extensions.sampling:evaluation_split_sample"
 
 
+def test_asag_prompts_name_the_examples_as_scored_while_essays_keep_their_wording(tmp_path):
+    config = load_config(initialize(tmp_path / "asag", "asag"))
+    assert config.prompts.examples_heading.startswith("Scored examples (other students' answers")
+    assert "as strictly or as leniently as the raters" in config.prompts.examples_step
+    assert default_prompts_config().examples_heading == "Reference examples:"
+    assert prompts_config({"examples_step": "Match them."}).examples_step == "Match them."
+    with pytest.raises(ValueError, match="examples_heading must be nonempty"):
+        prompts_config({"examples_heading": " "})
+
+
 def _semeval_frames():
     train = pd.DataFrame(
         {
@@ -477,6 +489,36 @@ def test_asap_sas_loader_scores_the_test_split_from_the_released_solution(tmp_pa
     df = datasets.asap_sas(dataset=_Dataset(), data_path=str(tmp_path))
     assert list(df["human_score"]) == [2, 3] and list(df["split"]) == ["train", "test"]
     assert list(df["set_id"]) == ["1", "1"]
+
+
+def test_asap_sas_set_takes_question_and_reference_answer_from_its_rubric(tmp_path):
+    datasets = _extension("datasets")
+    (tmp_path / "train.tsv").write_text(
+        "Id\tEssaySet\tScore1\tScore2\tEssayText\n1\t1\t2\t2\tAn answer.\n2\t2\t1\t1\tOther set.\n",
+        encoding="latin-1",
+    )
+    (tmp_path / "public_leaderboard_rel_2.tsv").write_text(
+        "Id\tEssaySet\tEssayText\n9\t1\tAnother.\n", encoding="latin-1"
+    )
+    (tmp_path / "public_leaderboard_solution.csv").write_text(
+        "id,essay_set,essay_weight,essay_score\n9,1,0.1,3\n"
+    )
+    rubric = tmp_path / "rubric.yaml"
+    rubric.write_text("prompt: |\n  Name three things.\nreference_answer: |\n  - one\n  - two\n")
+
+    class _Set(_Dataset):
+        subset_id = "1"
+        rubric_path = str(rubric)
+
+    df = datasets.asap_sas(dataset=_Set(), data_path=str(tmp_path))
+    assert list(df["essay_id"]) == ["1", "9"]
+    assert set(df["question_id"]) == {"asap_sas_set_1"}
+    assert set(df["question"]) == {"Name three things."}
+    assert list(df["reference_answers"]) == [("- one\n- two",)] * 2
+
+    rubric.write_text("prompt: Name three things.\n")
+    df = datasets.asap_sas(dataset=_Set(), data_path=str(tmp_path))
+    assert list(df["reference_answers"]) == [(), ()]
 
 
 def test_calibration_draws_train_answers_per_question_and_label(rubric):

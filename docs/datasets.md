@@ -117,9 +117,32 @@ hf download nkazi/MohlerASAG --repo-type dataset --local-dir data/MohlerASAG
   `public_leaderboard_solution.csv`. The template's `rubrics/asap_sas_set_{1..10}.yaml` transcribe
   each set's prompt, stimulus, and scoring rubric from the competition's set descriptions. The
   loader gives each set's prompt as its question, and the rubric's list of acceptable answers
-  (`reference_answer`, sets 1, 2, 5, 6, and 10) as its reference answer. Those rubrics are
-  holistic, with no criteria, so enable a set's commented entry in `config/datasets.yaml` only
-  for holistic experiments.
+  (`reference_answer`, sets 1, 2, 5, 6, and 10) as its reference answer. Enable a set by
+  uncommenting its entry in `config/datasets.yaml`.
+
+The criterion specialists grade the same three content criteria on every corpus, since
+short-answer scoring judges content rather than writing. They follow the SemEval-2013 Task 7
+labels (Dzikovska et al., 2013), where non-domain and irrelevant answers fail the first,
+contradictory ones the second, and partially correct ones the third:
+
+| Criterion | Asks |
+|---|---|
+| `relevance` | Does the answer address the question, with subject-matter content? |
+| `correctness` | Is what it states correct and consistent with the reference answer and source text? |
+| `completeness` | Does it give what the item requires, including any support the question asks for? |
+
+The SemEval rubrics grade them as 0/1 facets combined by the task's decision list. Mohler and
+ASAP-SAS grade them on the dataset's scale, and `extensions.aggregation:content_minimum` takes the
+lowest, since a full score needs all three. Completeness is written per item from the official
+rubric, so it carries ASAP-SAS's key-element counts and the parts its rubrics credit. Support for
+an answer counts under completeness, and its accuracy under correctness, rather than as a criterion
+of its own: the official rubrics give it as extra credit, which a minimum would turn into a
+requirement. The criteria are drafts pending author review. To weigh the minimum against a mean
+on a run of your own, score its criterion grades both ways:
+
+```bash
+abaes-eval-fwk compare benchmark.yaml run.csv run.csv --variant-criteria-aggregation mean
+```
 
 Calibration answers come from each corpus's train split, up to `calibration.max_per_score` per
 question and label. Evaluation answers come from the test split the entry names, so no test answer

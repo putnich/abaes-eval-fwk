@@ -1,12 +1,17 @@
 # Source: ASAP-SAS, Kaggle — https://www.kaggle.com/c/asap-sas (Data Set #2,
 # Data_Set_Descriptions.zip). Prompt, stimulus, and scoring rubric transcribed from the set's
 # ReadMeFirst document, spelling as published; sentences pointing to material not included
-# (scored sample responses) are left out. The official rubric is holistic: no criteria.
+# (scored sample responses) are left out.
 # The rubric's list of acceptable answers is `reference_answer`, which the asap_sas loader
 # gives the model as the question's reference answer.
+# Criteria (DRAFT pending author review): relevance, correctness, and completeness, the content
+# criteria every ASAG rubric here shares (after the SemEval-2013 Task 7 labels, Dzikovska et al.,
+# 2013), graded on the overall scale; the lowest decides. Completeness asks for what this item
+# requires, from its official rubric, including any support the question asks for.
 assignment_type: short answer
 score_ranges:
   overall: [0, 3]
+  per_dimension: [0, 3]
 source_dependent: true
 source_text: |
   Polymer Investigation
@@ -75,3 +80,36 @@ rubric_guidelines: |
   The response describes one way the student could have improved the experimental design and/or the validity of the results but fails to draw or incorrectly draws a conclusion from the student’s data.
   Score 0
   The response provides little or no correct information from the polymer investigation.
+is_dimension: true
+criteria_aggregation: extensions.aggregation:content_minimum
+criteria:
+  relevance:
+    score_levels:
+    - score: 3
+      guideline: "The answer addresses what the question asks, with subject-matter content."
+    - score: 2
+      guideline: "The answer addresses the question, but part of it is off the question."
+    - score: 1
+      guideline: "The answer touches the question's subject but mostly does not address what the question asks."
+    - score: 0
+      guideline: "The answer does not address the question: it is off-topic or has no subject-matter content (for example, \"I don't know\")."
+  correctness:
+    score_levels:
+    - score: 3
+      guideline: "Everything the answer states is correct and consistent with the reference answer and the source text, where given: no errors or misconceptions. Minor slips that do not change the meaning are allowed."
+    - score: 2
+      guideline: "The answer is generally correct, with a minor inaccuracy."
+    - score: 1
+      guideline: "The answer contains a significant error or misconception alongside some correct content."
+    - score: 0
+      guideline: "What the answer states is wrong, contradicts the reference answer or the source text, or rests on a serious misconception; or it states nothing that could be correct."
+  completeness:
+    score_levels:
+    - score: 3
+      guideline: "The answer draws a conclusion from the student's data and describes two ways the student could have improved the experimental design and/or the validity of the results."
+    - score: 2
+      guideline: "The answer draws a conclusion and describes one way to improve the design or the validity of the results, or describes two ways but draws no conclusion."
+    - score: 1
+      guideline: "The answer draws a conclusion but describes no way to improve the design or the validity of the results, or describes one way but draws no conclusion."
+    - score: 0
+      guideline: "The answer draws no conclusion and describes no way to improve the design or the validity of the results."

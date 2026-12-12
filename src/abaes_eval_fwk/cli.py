@@ -73,11 +73,24 @@ def _parser() -> argparse.ArgumentParser:
             )
         if name == "metrics":
             sub.add_argument("results", type=Path)
+            sub.add_argument(
+                "--criteria-aggregation",
+                metavar="RULE",
+                help="Combine criterion scores by RULE (mean, sum, or module:function) instead "
+                "of each ordinal rubric's own",
+            )
         if name == "compare":
             sub.add_argument("baseline", type=Path)
             sub.add_argument("variant", type=Path)
             sub.add_argument("--allow-partial", action="store_true")
             sub.add_argument("--alpha", type=float, default=0.05)
+            for side in ("baseline", "variant"):
+                sub.add_argument(
+                    f"--{side}-criteria-aggregation",
+                    metavar="RULE",
+                    help=f"Combine the {side}'s criterion scores by RULE instead of each ordinal "
+                    "rubric's own; pass one results file twice to compare two rules",
+                )
         if name == "baseline":
             sub.add_argument("sources", type=Path, nargs="+")
         if name == "adjudication":
@@ -249,19 +262,29 @@ def main(argv: list[str] | None = None) -> int:
         datasets = dataset_configs(config)
         output = args.output or Path(config.output_dir) / "analysis"
         if args.command == "metrics":
-            print(evaluate(args.results, datasets, output, config.metrics)[0])
+            print(
+                evaluate(
+                    args.results,
+                    datasets,
+                    output,
+                    config.metrics,
+                    args.criteria_aggregation,
+                )[0]
+            )
         elif args.command == "compare":
             baseline_path, first = evaluate(
                 args.baseline,
                 datasets,
                 output.parent / "comparison_metrics" / "baseline",
                 config.metrics,
+                args.baseline_criteria_aggregation,
             )
             variant_path, second = evaluate(
                 args.variant,
                 datasets,
                 output.parent / "comparison_metrics" / "variant",
                 config.metrics,
+                args.variant_criteria_aggregation,
             )
             destination = args.output or output / "comparison.csv"
             comparison_path = compare(

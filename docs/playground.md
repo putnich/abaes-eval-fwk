@@ -75,8 +75,8 @@ Every command except `init` takes `benchmark.yaml` first and accepts repeatable
 | `validate <config> [--experiment NAME...] [--check-data]` | Check the configuration; `--check-data` also loads the datasets |
 | `prepare <config>` | Build calibration pools and evaluation splits |
 | `run <config> [--experiment NAME...] [--dry-run] [--resume DIR]` | Run experiments (default: all) |
-| `metrics <config> <results.csv> [--output DIR]` | Recompute metrics from a results CSV |
-| `compare <config> <baseline.csv> <variant.csv> [--allow-partial] [--alpha A]` | Paired Wilcoxon test between two runs |
+| `metrics <config> <results.csv> [--criteria-aggregation RULE] [--output DIR]` | Recompute metrics from a results CSV |
+| `compare <config> <baseline.csv> <variant.csv> [--allow-partial] [--alpha A] [--{baseline,variant}-criteria-aggregation RULE]` | Paired Wilcoxon test between two runs, or two combination rules on one |
 | `baseline <config> <csv>... [--output PATH]` | Pool-average baseline from prior assessments |
 | `adjudication <config> [<csv>...] [--reviews CSV...] [--output DIR]` | Count DA/RA outcomes and review tokens |
 

@@ -555,3 +555,23 @@ def test_semeval_decision_lists_check_the_gravest_failure_first(facets, five, th
     assert aggregation.semeval_5way(rubric=None, scores=scores) == five
     assert aggregation.semeval_3way(rubric=None, scores=scores) == three
     assert aggregation.semeval_2way(rubric=None, scores=scores) == two
+
+
+@pytest.mark.parametrize("name", ["mohler", *(f"asap_sas_set_{n}" for n in range(1, 11))])
+def test_ordinal_asag_rubrics_grade_the_shared_content_criteria_on_their_scale(name):
+    rubric = load_rubric(str(rubric_resource(f"rubrics/asag/{name}.yaml")), name)
+    assert [c.name for c in rubric.criteria] == ["relevance", "correctness", "completeness"]
+    assert rubric.criteria_aggregation == "extensions.aggregation:content_minimum"
+    assert rubric.is_dimension and rubric.get_criterion_scale() == rubric.scale
+    for criterion in rubric.criteria:
+        scores = [level.score for level in criterion.score_levels]
+        assert scores == list(range(rubric.scale.max, rubric.scale.min - 1, -1))
+
+
+def test_the_weakest_content_criterion_decides_the_score():
+    aggregation = _extension("aggregation")
+    scores = {"relevance": 3, "correctness": 2, "completeness": 1}
+    assert aggregation.content_minimum(rubric=None, scores=scores) == 1
+    assert aggregation.content_minimum(rubric=None, scores={**scores, "completeness": 3}) == 2
+    with pytest.raises(ValueError, match="completeness"):
+        aggregation.content_minimum(rubric=None, scores={"relevance": 3, "correctness": 2})

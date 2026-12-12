@@ -1,6 +1,8 @@
 # SemEval-2013 Task 7, SciEntsBank, 2-way labels, collapsed from the 5-way labels as the task
 # defines (Dzikovska et al., 2013, Section 3.2). DRAFT pending author review: the facet criteria
 # and their decision list (extensions/aggregation.py) are LLM-derived from the label definitions.
+# The facets are the shared content criteria in 0/1 form: relevance (domain_content,
+# addresses_question), correctness (contradicts_reference), and completeness (complete).
 assignment_type: short answer
 score_ranges:
   overall: [0, 1]

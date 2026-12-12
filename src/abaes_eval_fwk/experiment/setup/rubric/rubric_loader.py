@@ -2,6 +2,7 @@
 
 import hashlib
 import math
+from dataclasses import replace
 from functools import cache
 from pathlib import Path
 
@@ -26,6 +27,18 @@ def load_rubric(yaml_path: str, rubric_id: str) -> Rubric:
     """
     raw = Path(yaml_path).read_bytes()
     return _parse_rubric(hashlib.sha256(raw).hexdigest(), raw.decode("utf-8"), rubric_id)
+
+
+def with_criteria_aggregation(rubric: Rubric, rule: str) -> Rubric:
+    """The rubric combining its criteria by `rule` (a mode name or module:function) instead.
+
+    Lets one run's criterion scores be evaluated under another rule. A nominal rubric keeps its
+    own: its criteria decide a class label, which an ordinal formula such as a mean cannot.
+    """
+    if rubric.is_nominal or not rubric.criteria:
+        return rubric
+    aggregation, weights = _parse_aggregation({"criteria_aggregation": rule}, rubric.rubric_id)
+    return replace(rubric, criteria_aggregation=aggregation, criteria_weights=weights)
 
 
 def rubric_source_digest(yaml_path: str) -> str:

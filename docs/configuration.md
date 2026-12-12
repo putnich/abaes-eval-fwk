@@ -215,6 +215,12 @@ models:
 
 `compare --alpha` and `--allow-partial` override the configured values.
 
+`metrics --criteria-aggregation RULE` scores a criterion run with `RULE` (`mean`, `sum`, or a
+`module:function`) in place of each ordinal rubric's `criteria_aggregation`; a nominal rubric
+keeps its own. `compare` takes `--baseline-criteria-aggregation` and
+`--variant-criteria-aggregation`, so passing one results file twice tests two rules on the same
+criterion scores.
+
 A dataset whose rubric is nominal (see [datasets](datasets.md#label-rubrics)) reports its ordinal
 metrics as blanks, since class codes have no distance. `compare` tests it with an exact McNemar
 test on per-answer correctness instead of Wilcoxon. The verdict then gains a `Test` column and

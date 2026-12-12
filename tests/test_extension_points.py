@@ -35,8 +35,11 @@ from abaes_eval_fwk.experiment.eval.metrics.compute_metrics import (
     resolve_metrics,
 )
 from abaes_eval_fwk.experiment.setup.dataset.dataset_loader import load_dataset
-from abaes_eval_fwk.experiment.setup.rubric.rubric_loader import load_rubric
-from abaes_eval_fwk.utils.resources import load_defaults
+from abaes_eval_fwk.experiment.setup.rubric.rubric_loader import (
+    load_rubric,
+    with_criteria_aggregation,
+)
+from abaes_eval_fwk.utils.resources import load_defaults, rubric_resource
 
 EXTENSION_SOURCE = """
 import math
@@ -411,6 +414,18 @@ def test_weighted_aggregation_weights_each_criterion():
     assert aggregate_criteria(weighted, _records(weighted, scores)) == 4
     unweighted = _weighted_rubric({}, aggregation=CriteriaAggregation.MEAN)
     assert aggregate_criteria(unweighted, _records(unweighted, scores)) == 3
+
+
+def test_a_run_can_be_evaluated_under_another_criteria_rule():
+    """0.75*5 + 0.25*1 = 4 under the rubric's weights, 3 under a plain mean of the same scores."""
+    rubric = _weighted_rubric({"ideas": 0.75, "style": 0.25})
+    records = _records(rubric, {"ideas": 5, "style": 1})
+    assert aggregate_criteria(rubric, records) == 4
+    assert aggregate_criteria(with_criteria_aggregation(rubric, "mean"), records) == 3
+    with pytest.raises(ValueError, match="weighted requires criteria_weights"):
+        with_criteria_aggregation(rubric, "weighted")
+    labels = load_rubric(str(rubric_resource("rubrics/asag/scientsbank_3way.yaml")), "SemEval")
+    assert with_criteria_aggregation(labels, "mean") is labels  # a label decision list stays
 
 
 def test_weights_need_not_sum_to_one():

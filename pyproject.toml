@@ -33,7 +33,7 @@ dense = ["sentence-transformers>=3,<6"]
 deepseek = ["langchain-deepseek>=1.0,<2"]
 # The short-answer corpora ship as parquet; older pyarrow misreads their page statistics.
 asag = ["pyarrow>=21"]
-dev = ["pytest>=8,<10", "build>=1.2,<2", "ruff>=0.11"]
+dev = ["pytest>=8,<10", "build>=1.2,<2", "ruff>=0.11", "mypy>=1.11", "pre-commit>=3.5"]
 
 [project.scripts]
 abaes-eval-fwk = "abaes_eval_fwk.cli:main"

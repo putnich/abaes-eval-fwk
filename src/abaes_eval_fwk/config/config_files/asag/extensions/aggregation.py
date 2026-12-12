@@ -1,7 +1,9 @@
-"""SemEval label decision lists over binary facet criteria, named in a rubric as `criteria_aggregation: extensions.aggregation:<function>`.
+"""Criteria aggregations for the asag rubrics, named in a rubric as `criteria_aggregation: extensions.aggregation:<function>`.
 
-The facets follow the 5-way label definitions of Dzikovska et al. (2013) and the first rule that
-matches decides the label; the 3- and 2-way schemes then collapse it as the task does.
+SemEval label decision lists over binary facet criteria: the facets follow the 5-way label
+definitions of Dzikovska et al. (2013) and the first rule that matches decides the label; the 3-
+and 2-way schemes then collapse it as the task does. Ordinal rubrics combine the same content
+criteria, graded on their own scale, by their minimum.
 """
 
 from __future__ import annotations
@@ -43,3 +45,15 @@ def semeval_3way(*, rubric, scores):
 
 def semeval_2way(*, rubric, scores):
     return _COLLAPSE[2][five_way_label(scores)]
+
+
+# Ordinal rubrics grade relevance, correctness, and completeness on the overall scale. A full score
+# needs all three, as SemEval's "correct" (complete and correct) does, so the weakest one decides.
+CONTENT_CRITERIA = ("relevance", "correctness", "completeness")
+
+
+def content_minimum(*, rubric, scores):
+    """The lowest of the content criteria: an answer scores only as high as its weakest one."""
+    if missing := set(CONTENT_CRITERIA) - set(scores):
+        raise ValueError(f"Content criteria need scores for {sorted(missing)}")
+    return min(scores[name] for name in CONTENT_CRITERIA)

@@ -15,7 +15,10 @@ from abaes_eval_fwk.experiment.eval.metrics.compute_metrics import (
 )
 from abaes_eval_fwk.experiment.eval.metrics.wilcoxon import save_comparison
 from abaes_eval_fwk.experiment.setup.dataset.dataset_loader import load_dataset
-from abaes_eval_fwk.experiment.setup.rubric.rubric_loader import load_rubric
+from abaes_eval_fwk.experiment.setup.rubric.rubric_loader import (
+    load_rubric,
+    with_criteria_aggregation,
+)
 from abaes_eval_fwk.utils.rounding import round_half_up
 
 
@@ -24,11 +27,13 @@ def evaluate(
     dataset_configs: Sequence[DatasetConfig],
     output_dir: Path,
     metrics: MetricsConfig | None = None,
+    criteria_aggregation: str | None = None,
 ) -> tuple[Path, TotalMetrics]:
     """Evaluate one run against its configured rubrics and official overall human scores.
 
     `metrics` selects the reported columns and supplies any `metrics.custom` callables; without
-    it the five metrics the framework has always reported are saved.
+    it the five metrics the framework has always reported are saved. `criteria_aggregation`
+    combines each ordinal rubric's criterion scores by that rule instead of the rubric's own.
     """
     csv_path, output_dir = Path(csv_path), Path(output_dir)
     needed = set(grading_records(csv_path))
@@ -39,6 +44,8 @@ def evaluate(
     for label in sorted(needed):
         config = configured[label]
         rubric = load_rubric(config.rubric_path, label)
+        if criteria_aggregation:
+            rubric = with_criteria_aggregation(rubric, criteria_aggregation)
         frame = load_dataset(config)
         assessments = [
             HumanAssessment(

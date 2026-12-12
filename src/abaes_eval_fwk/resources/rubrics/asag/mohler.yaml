@@ -1,7 +1,9 @@
 # Mohler et al. (2011), Texas extended (X-UNT) release. Its graders were only "asked to grade for
 # correctness on an integer scale from 0 to 5" (dataset README), so no official rubric exists.
-# DRAFT pending author review: the score-level guidelines below are author-written and the
-# dimension criteria are LLM-derived from them.
+# DRAFT pending author review: the score-level guidelines below are author-written. The criteria
+# are relevance, correctness, and completeness, the content criteria every ASAG rubric here shares
+# (after the SemEval-2013 Task 7 labels, Dzikovska et al., 2013), graded 0-5; the lowest decides.
+# Their levels are LLM-derived from the score-level guidelines.
 assignment_type: short answer
 score_ranges:
   overall: [0, 5]
@@ -18,8 +20,22 @@ rubric_guidelines: |
   Score 1: Mostly incorrect: shows minimal relevant understanding of what the question asks.
   Score 0: Incorrect, irrelevant, or no answer.
 is_dimension: true
-criteria_aggregation: mean
+criteria_aggregation: extensions.aggregation:content_minimum
 criteria:
+  relevance:
+    score_levels:
+    - score: 5
+      guideline: The answer addresses what the question asks, with subject-matter content.
+    - score: 4
+      guideline: The answer addresses the question, with a minor part off the question.
+    - score: 3
+      guideline: The answer addresses the question, but much of it is off the question.
+    - score: 2
+      guideline: The answer addresses only a small part of what the question asks; most of it is off the question.
+    - score: 1
+      guideline: The answer touches the question's subject but does not address what the question asks.
+    - score: 0
+      guideline: 'The answer does not address the question: it is off-topic or has no subject-matter content (for example, "I don''t know").'
   correctness:
     score_levels:
     - score: 5
@@ -48,17 +64,3 @@ criteria:
       guideline: Touches on the topic but covers none of the key points of the instructor's answer.
     - score: 0
       guideline: Addresses nothing the instructor's answer covers.
-  precision:
-    score_levels:
-    - score: 5
-      guideline: Uses accurate data structures terminology and specific explanations throughout.
-    - score: 4
-      guideline: Mostly specific and accurately worded, with a vague phrase or two.
-    - score: 3
-      guideline: A mix of specific explanation and vague or loosely worded statements.
-    - score: 2
-      guideline: Mostly vague or imprecisely worded, with little specific explanation.
-    - score: 1
-      guideline: Vague throughout, relying on generic statements that could answer many questions.
-    - score: 0
-      guideline: No meaningful explanation.

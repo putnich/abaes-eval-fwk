@@ -1,12 +1,18 @@
 # Source: ASAP-SAS, Kaggle — https://www.kaggle.com/c/asap-sas (Data Set #4,
 # Data_Set_Descriptions.zip). Prompt, stimulus, and scoring rubric transcribed from the set's
 # ReadMeFirst document, spelling as published; sentences pointing to material not included
-# (scored sample responses) are left out. The official rubric is holistic: no criteria.
+# (scored sample responses) are left out.
 # The score-point lists run together in one paragraph in the document; their items are split here.
 # The map that follows the article is an image in the document, described in words.
+# Criteria (DRAFT pending author review): relevance, correctness, and completeness, the content
+# criteria every ASAG rubric here shares (after the SemEval-2013 Task 7 labels, Dzikovska et al.,
+# 2013), graded on the overall scale; the lowest decides. Completeness asks for what this item
+# requires, from its official rubric, including any support the question asks for.
+# The rubric's depth of interpretation is not a criterion of its own.
 assignment_type: short answer
 score_ranges:
   overall: [0, 2]
+  per_dimension: [0, 2]
 source_dependent: true
 source_text: |
   THE WASHINGTON POST FRIDAY, APRIL 18, 2008
@@ -69,3 +75,30 @@ rubric_guidelines: |
   - little or no consideration of how, why, or for whom the text was written
   - little or no ability to evaluate explicit and implicit information and/or makes superficial judgments about the text, the author’s craft, including literary devices and/or a projection of the implications raised
   - possible simplistic, unsupported, illogical, vague, and/or irrelevant information
+is_dimension: true
+criteria_aggregation: extensions.aggregation:content_minimum
+criteria:
+  relevance:
+    score_levels:
+    - score: 2
+      guideline: "The answer addresses what the question asks, with subject-matter content."
+    - score: 1
+      guideline: "The answer touches the question's subject but only partly addresses what the question asks."
+    - score: 0
+      guideline: "The answer does not address the question: it is off-topic or has no subject-matter content (for example, \"I don't know\")."
+  correctness:
+    score_levels:
+    - score: 2
+      guideline: "Everything the answer states is correct and consistent with the reference answer and the source text, where given: no errors or misconceptions. Minor slips that do not change the meaning are allowed."
+    - score: 1
+      guideline: "The answer is partly correct: some of what it states is wrong or shows a misconception."
+    - score: 0
+      guideline: "What the answer states is wrong, contradicts the reference answer or the source text, or rests on a serious misconception; or it states nothing that could be correct."
+  completeness:
+    score_levels:
+    - score: 2
+      guideline: "The answer explains the significance of the word \"invasive\" to the rest of the article and supports it with information from the article."
+    - score: 1
+      guideline: "The answer explains the word's significance only partly (for example, only defining it), or without support from the article."
+    - score: 0
+      guideline: "The answer does not explain the significance of the word \"invasive\" to the article."

@@ -1,14 +1,19 @@
 # Source: ASAP-SAS, Kaggle — https://www.kaggle.com/c/asap-sas (Data Set #10,
 # Data_Set_Descriptions.zip). Prompt, stimulus, and scoring rubric transcribed from the set's
 # ReadMeFirst document, spelling as published; sentences pointing to material not included
-# (scored sample responses) are left out. The official rubric is holistic: no criteria.
+# (scored sample responses) are left out.
 # The rubric's list of acceptable answers is `reference_answer`, which the asap_sas loader
 # gives the model as the question's reference answer.
 # The setup diagram and the data table are images in the document, transcribed here.
 # Grade 8; the other sets are grade 10.
+# Criteria (DRAFT pending author review): relevance, correctness, and completeness, the content
+# criteria every ASAG rubric here shares (after the SemEval-2013 Task 7 labels, Dzikovska et al.,
+# 2013), graded on the overall scale; the lowest decides. Completeness asks for what this item
+# requires, from its official rubric, including any support the question asks for.
 assignment_type: short answer
 score_ranges:
   overall: [0, 2]
+  per_dimension: [0, 2]
 source_dependent: true
 source_text: |
   Brandi and Jerry did the following controlled experiment to find out how the color of an object affects its temperature.
@@ -79,3 +84,30 @@ rubric_guidelines: |
   The response chooses a color and includes results from the experiment BUT the description of how that color might affect the inside of the doghouse is missing.
   0 points
   A 0-point response demonstrates the student has little or no understanding of the Content Standard.
+is_dimension: true
+criteria_aggregation: extensions.aggregation:content_minimum
+criteria:
+  relevance:
+    score_levels:
+    - score: 2
+      guideline: "The answer addresses what the question asks, with subject-matter content."
+    - score: 1
+      guideline: "The answer touches the question's subject but only partly addresses what the question asks."
+    - score: 0
+      guideline: "The answer does not address the question: it is off-topic or has no subject-matter content (for example, \"I don't know\")."
+  correctness:
+    score_levels:
+    - score: 2
+      guideline: "Everything the answer states is correct and consistent with the reference answer and the source text, where given: no errors or misconceptions. Minor slips that do not change the meaning are allowed."
+    - score: 1
+      guideline: "The answer is partly correct: some of what it states is wrong or shows a misconception."
+    - score: 0
+      guideline: "What the answer states is wrong, contradicts the reference answer or the source text, or rests on a serious misconception; or it states nothing that could be correct."
+  completeness:
+    score_levels:
+    - score: 2
+      guideline: "The answer chooses a paint color, describes how it might affect the inside of the doghouse, and uses results from the experiment to support the description."
+    - score: 1
+      guideline: "The answer chooses a paint color and either describes its effect on the inside of the doghouse or uses results from the experiment, but not both."
+    - score: 0
+      guideline: "The answer chooses no paint color, or neither describes its effect nor uses results from the experiment."

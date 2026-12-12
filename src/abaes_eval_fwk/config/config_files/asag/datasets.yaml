@@ -74,8 +74,7 @@ datasets:
   rubric: rubrics/mohler.yaml
 
 # ASAP-SAS (https://www.kaggle.com/c/asap-sas) is read by extensions.datasets:asap_sas, one entry
-# per set. Its rubrics are the official holistic ones, with no criteria, so enable these entries
-# only for holistic experiments (restrict the others with their `datasets:`).
+# per set; its rubrics carry the official holistic rubric and draft criteria for the specialists.
 # - name: ASAP SAS Set 1
 #   loader: extensions.datasets:asap_sas
 #   data: data/ASAP_SAS

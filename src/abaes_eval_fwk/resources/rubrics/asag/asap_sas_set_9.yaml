@@ -1,10 +1,15 @@
 # Source: ASAP-SAS, Kaggle — https://www.kaggle.com/c/asap-sas (Data Set #9,
 # Data_Set_Descriptions.zip). Prompt, stimulus, and scoring rubric transcribed from the set's
 # ReadMeFirst document, spelling as published; sentences pointing to material not included
-# (scored sample responses) are left out. The official rubric is holistic: no criteria.
+# (scored sample responses) are left out.
+# Criteria (DRAFT pending author review): relevance, correctness, and completeness, the content
+# criteria every ASAG rubric here shares (after the SemEval-2013 Task 7 labels, Dzikovska et al.,
+# 2013), graded on the overall scale; the lowest decides. Completeness asks for what this item
+# requires, from its official rubric, including any support the question asks for.
 assignment_type: short answer
 score_ranges:
   overall: [0, 2]
+  per_dimension: [0, 2]
 source_dependent: true
 source_text: |
   Orbiting Junk
@@ -35,3 +40,30 @@ rubric_guidelines: |
   Partially Proficient: The response fulfills some of the requirements of the task, but some of the information may be too general, too simplistic, or not supported by the text.
   0 points
   Not Proficient: The response does not fulfill the requirements of the task because it contains information that is inaccurate, incomplete, and/or missing altogether.
+is_dimension: true
+criteria_aggregation: extensions.aggregation:content_minimum
+criteria:
+  relevance:
+    score_levels:
+    - score: 2
+      guideline: "The answer addresses what the question asks, with subject-matter content."
+    - score: 1
+      guideline: "The answer touches the question's subject but only partly addresses what the question asks."
+    - score: 0
+      guideline: "The answer does not address the question: it is off-topic or has no subject-matter content (for example, \"I don't know\")."
+  correctness:
+    score_levels:
+    - score: 2
+      guideline: "Everything the answer states is correct and consistent with the reference answer and the source text, where given: no errors or misconceptions. Minor slips that do not change the meaning are allowed."
+    - score: 1
+      guideline: "The answer is partly correct: some of what it states is wrong or shows a misconception."
+    - score: 0
+      guideline: "What the answer states is wrong, contradicts the reference answer or the source text, or rests on a serious misconception; or it states nothing that could be correct."
+  completeness:
+    score_levels:
+    - score: 2
+      guideline: "The answer explains how the author organizes the article and supports it with details from the article."
+    - score: 1
+      guideline: "The answer explains the organization only partly or too generally, or without details from the article."
+    - score: 0
+      guideline: "The answer does not explain how the author organizes the article."

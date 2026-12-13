@@ -12,6 +12,7 @@ from pydantic import BaseModel, ValidationError
 from abaes_eval_fwk.config.llm_config import LLMConfig
 from abaes_eval_fwk.config.retrieval_config import ExamplesSelection, RetrievalConfig
 from abaes_eval_fwk.core.agents.base_agent import BaseAgent, TokenUsageCallback
+from abaes_eval_fwk.core.agents.decomposed_agent import DecomposedGradingAgent
 from abaes_eval_fwk.core.agents.final_agent import (
     AdjudicationFinalCriterionAgent,
     AdjudicationFinalHolisticAgent,
@@ -32,7 +33,9 @@ from abaes_eval_fwk.core.agents.prompts.final_agent.holistic.adjudication_prompt
 from abaes_eval_fwk.core.agents.schemas.results import (
     AdjudicationWithReviewDecision,
     GradingResponse,
+    GradingResponseList,
 )
+from abaes_eval_fwk.core.grader.grader import Grader
 from abaes_eval_fwk.core.models.assessment import (
     GradingRecord,
     HumanAssessment,
@@ -60,7 +63,7 @@ from abaes_eval_fwk.utils.prompt_formatters import (
 
 
 class _StructuredInvoker(Runnable):
-    """Returned by `_FakeSequentialChatModel.with_structured_output(schema, include_raw=True)`. Pops the next canned dict, builds `schema(**payload)`, and wraps it in the `{"raw", "parsed", "parsing_error"}` shape real structured output returns, delegating call bookkeeping back onto the fake model itself so `llm.calls == N` assertions keep working unchanged."""
+    """Returned by `_FakeSequentialChatModel.with_structured_output(schema, include_raw=True)`. Pops the next canned payload, builds `schema(**payload)` (`schema(payload)` for a list-root schema), and wraps it in the `{"raw", "parsed", "parsing_error"}` shape real structured output returns, delegating call bookkeeping back onto the fake model itself so `llm.calls == N` assertions keep working unchanged."""
 
     def __init__(self, fake: "_FakeSequentialChatModel", schema: type[BaseModel]) -> None:
         self._fake = fake
@@ -71,17 +74,18 @@ class _StructuredInvoker(Runnable):
         self._fake.call_lengths.append(len(input))
         self._fake.inputs.append(list(input))
         payload = self._fake._responses.pop(0)
+        parsed = self._schema(payload) if isinstance(payload, list) else self._schema(**payload)
         return {
             "raw": AIMessage(content=json.dumps(payload)),
-            "parsed": self._schema(**payload),
+            "parsed": parsed,
             "parsing_error": None,
         }
 
 
 class _FakeSequentialChatModel(Runnable):
-    """Fake chat model returning one pre-canned structured response per turn, in order. Each canned response is a plain dict of field values matching whatever schema that turn requests (see `_StructuredInvoker`), not raw JSON-string content."""
+    """Fake chat model returning one pre-canned structured response per turn, in order. Each canned response is a plain dict of field values matching whatever schema that turn requests — a bare list for a list-root schema (see `_StructuredInvoker`) — not raw JSON-string content."""
 
-    def __init__(self, responses: list[dict]):
+    def __init__(self, responses: list[dict | list]):
         self._responses = list(responses)
         self.calls = 0
         self.call_lengths: list[int] = []
@@ -224,7 +228,7 @@ def test_adjudication_holistic_grade_averages_sources_on_agreement(rubric, submi
     agent = AdjudicationFinalHolisticAgent()
     agent.source_labels = _SOURCE_LABELS
     llm = _FakeSequentialChatModel([{**_JUSTIFICATION_ONLY, "justification": "combined view"}])
-    result = agent.grade(
+    (result,) = agent.grade(
         wide,
         submission,
         llm,
@@ -245,7 +249,7 @@ def test_adjudication_holistic_grade_adopts_independent_assessment_on_disagreeme
     agent = AdjudicationFinalHolisticAgent()
     agent.source_labels = _SOURCE_LABELS
     llm = _FakeSequentialChatModel([])
-    result = agent.grade(
+    (result,) = agent.grade(
         wide,
         submission,
         llm,
@@ -294,7 +298,7 @@ def test_adjudication_criterion_grade_full_flow(rubric, submission):
             {**_JUSTIFICATION_ONLY, "justification": "overall summary"},
         ]
     )
-    result = agent.grade(wide, submission, llm, results=[a, b], independent=own)
+    (result,) = agent.grade(wide, submission, llm, results=[a, b], independent=own)
     assert llm.calls == 2
     assert result.score.rounded_score == 3
     assert result.justification == "overall summary"
@@ -314,7 +318,7 @@ def test_adjudication_criterion_grade_all_agree(rubric, submission):
             {**_JUSTIFICATION_ONLY, "justification": "overall summary"},
         ]
     )
-    result = agent.grade(rubric, submission, llm, results=[a, b])
+    (result,) = agent.grade(rubric, submission, llm, results=[a, b])
     assert llm.calls == 3
     assert result.score.rounded_score == 4
 
@@ -378,7 +382,7 @@ def test_adjudication_with_review_holistic_positive(rubric, submission):
     agent = AdjudicationWithReviewFinalHolisticAgent()
     agent.source_labels = _SOURCE_LABELS
     llm = _FakeSequentialChatModel([{**_JUSTIFICATION_ONLY, "justification": "unified"}])
-    result = agent.grade(
+    (result,) = agent.grade(
         rubric,
         submission,
         llm,
@@ -398,7 +402,7 @@ def test_adjudication_with_review_holistic_mixed(rubric, submission):
     agent = AdjudicationWithReviewFinalHolisticAgent()
     agent.source_labels = _SOURCE_LABELS
     llm = _FakeSequentialChatModel([{**_JUSTIFICATION_ONLY, "justification": "retained plus own"}])
-    result = agent.grade(
+    (result,) = agent.grade(
         rubric,
         submission,
         llm,
@@ -421,7 +425,7 @@ def test_adjudication_with_review_holistic_negative(rubric, submission):
     agent = AdjudicationWithReviewFinalHolisticAgent()
     agent.source_labels = _SOURCE_LABELS
     llm = _FakeSequentialChatModel([])
-    result = agent.grade(
+    (result,) = agent.grade(
         rubric,
         submission,
         llm,
@@ -440,7 +444,7 @@ def test_adjudication_with_review_holistic_pools_more_than_two_sources(rubric, s
     agent = AdjudicationWithReviewFinalHolisticAgent()
     agent.source_labels = (*_SOURCE_LABELS, "llama3.1:8b")
     llm = _FakeSequentialChatModel([{**_JUSTIFICATION_ONLY, "justification": "pooled"}])
-    result = agent.grade(
+    (result,) = agent.grade(
         rubric,
         submission,
         llm,
@@ -477,7 +481,7 @@ def test_adjudication_with_review_criterion_grade_full_flow(rubric, submission):
             {**_JUSTIFICATION_ONLY, "justification": "overall summary"},
         ]
     )
-    result = agent.grade(
+    (result,) = agent.grade(
         rubric,
         submission,
         llm,
@@ -507,7 +511,7 @@ def test_adjudication_with_review_requires_evidence_grounding(rubric, submission
         "evidence_grounding_justification": "eg fail",
     }
     llm = _FakeSequentialChatModel([])
-    result = agent.grade(
+    (result,) = agent.grade(
         rubric,
         submission,
         llm,
@@ -619,7 +623,7 @@ def test_adjudication_with_review_generates_missing_reviews(rubric, submission):
             },
         ]
     )
-    result = agent.grade(
+    (result,) = agent.grade(
         rubric,
         submission,
         llm,
@@ -637,7 +641,7 @@ class _FakeAgent(BaseAgent):
     """Return parsed results directly for invocation and retry regression tests."""
 
     def _parse_result(self, result, usage, rubric):
-        return result
+        return [result]
 
 
 def _agent_with_chain(response: dict) -> _FakeAgent:
@@ -649,7 +653,10 @@ def _agent_with_chain(response: dict) -> _FakeAgent:
 
 def test_confidence_over_one_is_normalized_as_a_percentage():
     """Regression test: llama3.1 8B answered confidence=90 (meaning 90%) consistently, not as a transient slip, so a bare ge=0.0/le=1.0 constraint with no normalization cost the whole essay's results after MAX_ATTEMPTS was exhausted. Applies to every schema with a confidence field, not just GradingResponse."""
-    assert GradingResponse(score=2, confidence=90, justification="j").confidence == 0.9
+    assert (
+        GradingResponse(criterion="holistic", score=2, confidence=90, justification="j").confidence
+        == 0.9
+    )
     assert (
         AdjudicationWithReviewDecision(
             decision="select_a", score=2, confidence=90, justification="j"
@@ -661,7 +668,7 @@ def test_confidence_over_one_is_normalized_as_a_percentage():
 def test_confidence_still_rejects_values_a_percentage_reading_cant_fix():
     """500/100 = 5, still out of range — a real error, not a percentage misunderstanding, and must still fail loudly rather than being silently clamped into looking valid."""
     with pytest.raises(ValidationError):
-        GradingResponse(score=2, confidence=500, justification="j")
+        GradingResponse(criterion="holistic", score=2, confidence=500, justification="j")
 
 
 def _retrying_agent(failures: int) -> tuple[_FakeAgent, list[str]]:
@@ -677,9 +684,14 @@ def _retrying_agent(failures: int) -> tuple[_FakeAgent, list[str]]:
         if attempts[0] < failures:
             attempts[0] += 1
             raise ValueError("boom")
-        return LLMAssessment(
-            score=PredictedScore(3.0), justification="j", confidence=0.9, statistics=Statistics()
-        )
+        return [
+            LLMAssessment(
+                score=PredictedScore(3.0),
+                justification="j",
+                confidence=0.9,
+                statistics=Statistics(),
+            )
+        ]
 
     agent._attempt = fake_attempt
     return (agent, seen)
@@ -689,7 +701,7 @@ def test_invoke_config_labels_retries_in_the_turn_name():
     """A retry re-invokes the turn from scratch, so without a distinguishing label the conversation log reads like a duplication bug rather than a retry. _attempt_with_retry sets _attempt_number before each try; _invoke_config must fold that into the turn_name it hands the logger."""
     agent, seen = _retrying_agent(failures=2)
     result = agent._attempt_with_retry({}, None)
-    assert result.score.raw_score == 3.0
+    assert result[0].score.raw_score == 3.0
     assert seen == ["SpecialistAgent", "SpecialistAgent (retry 1)", "SpecialistAgent (retry 2)"]
 
 
@@ -697,31 +709,35 @@ def test_recovered_failure_is_recorded_on_the_result():
     """A failure a later attempt recovers from must survive into the results CSV — otherwise the only trace that a row needed 3 tries to score is a log line nobody reads at analysis time."""
     agent, _ = _retrying_agent(failures=2)
     result = agent._attempt_with_retry({}, None)
-    assert result.statistics.retry_error == "attempt 2/3: ValueError: boom"
+    assert result[0].statistics.retry_error == "attempt 2/3: ValueError: boom"
 
 
 def test_first_try_success_leaves_retry_error_blank():
     """The common case must stay empty, so a non-blank retry_error always means something."""
     agent, _ = _retrying_agent(failures=0)
-    assert agent._attempt_with_retry({}, None).statistics.retry_error is None
+    assert agent._attempt_with_retry({}, None)[0].statistics.retry_error is None
 
 
 def test_attempt_captures_native_reasoning(rubric):
     """GradingResponse has no reasoning field of its own — ChatDeepSeek's native <think> capture (see ChatDeepSeek._create_chat_result) is the only source for result["reasoning"], so _attempt must add it onto the parsed dict rather than dropping it."""
-    parsed = GradingResponse(score=3, confidence=0.8, justification="j")
+    parsed = GradingResponseList(
+        [GradingResponse(criterion="holistic", score=3, confidence=0.8, justification="j")]
+    )
     raw = AIMessage(content="", additional_kwargs={"reasoning_content": "genuine <think> trace"})
     agent = _agent_with_chain({"raw": raw, "parsed": parsed, "parsing_error": None})
     result = agent._attempt({}, rubric)
-    assert result["reasoning"] == "genuine <think> trace"
+    assert result[0]["reasoning"] == "genuine <think> trace"
 
 
 def test_attempt_leaves_reasoning_absent_when_native_absent(rubric):
     """Plain ChatOpenAI never populates reasoning_content (see llm_loader.py) — _attempt must not crash or invent a value, just leave reasoning unset like GradingResponse itself does."""
-    parsed = GradingResponse(score=3, confidence=0.8, justification="j")
+    parsed = GradingResponseList(
+        [GradingResponse(criterion="holistic", score=3, confidence=0.8, justification="j")]
+    )
     raw = AIMessage(content="")
     agent = _agent_with_chain({"raw": raw, "parsed": parsed, "parsing_error": None})
     result = agent._attempt({}, rubric)
-    assert "reasoning" not in result
+    assert "reasoning" not in result[0]
 
 
 def test_statistics_and_predicted_score_derive_values():
@@ -825,3 +841,144 @@ def test_experiment_configuration_validates_and_builds_name():
     assert experiment.name == "RQ1_holistic_semantic_test-model"
     with pytest.raises(ValueError, match="n_ex_per_score"):
         RetrievalConfig(n_ex_per_score=-1, max_examples=6)
+
+
+def _decomposed_entry(name, score, justification="j", confidence=0.5):
+    return {
+        "criterion": name,
+        "justification": justification,
+        "score": score,
+        "confidence": confidence,
+    }
+
+
+def test_decomposed_agent_returns_one_assessment_per_criterion(rubric, submission):
+    """The holistic agent given a decomposed rubric: one call scores every criterion (entries
+    may arrive out of order) and returns exactly those judgments, in rubric order — combining
+    them is downstream's job, as it is for specialist scores."""
+    llm = _FakeSequentialChatModel(
+        [
+            [
+                _decomposed_entry("organization", 2, "clear structure", 0.6),
+                _decomposed_entry("ideas", 4, "well developed", 0.8),
+            ]
+        ]
+    )
+    result = DecomposedGradingAgent().grade(rubric, submission, llm, reference_examples=[])
+    assert [a.criterion.name for a in result] == ["ideas", "organization"]
+    assert {a.criterion.name: a.score.rounded_score for a in result} == {
+        "ideas": 4,
+        "organization": 2,
+    }
+    assert result[0].justification == "well developed"
+    assert result[0].confidence == pytest.approx(0.8)
+    assert result[1].confidence == pytest.approx(0.6)
+    assert llm.calls == 1
+
+
+def test_decomposed_agent_rejects_incomplete_or_invalid_criterion_sets(rubric):
+    """A criterion scored twice, out of range, unscored, or missing is rejected so the call
+    retries rather than combining a subset."""
+    agent = DecomposedGradingAgent()
+    usage = TokenUsage()
+    ideas = _decomposed_entry("ideas", 3)
+    organization = _decomposed_entry("organization", 3)
+
+    with pytest.raises(ValueError, match="does not score criterion 'organization'"):
+        agent._parse_result({"root": [ideas]}, usage, rubric)
+    with pytest.raises(ValueError, match="twice"):
+        agent._parse_result({"root": [ideas, ideas, organization]}, usage, rubric)
+    with pytest.raises(ValueError, match="out of range"):
+        agent._parse_result({"root": [_decomposed_entry("ideas", 9), organization]}, usage, rubric)
+    unscored = _decomposed_entry("ideas", 3)
+    del unscored["score"]
+    with pytest.raises(ValueError, match="no score"):
+        agent._parse_result({"root": [unscored, organization]}, usage, rubric)
+
+
+def test_grader_decomposed_returns_per_criterion_records(rubric, submission):
+    """A decomposed job returns every judgment its one call made: one per-criterion record
+    per criterion, in rubric order, and no holistic record among them."""
+    experiment = Experiment(
+        rq=ResearchQuestion.RQ2_rd,
+        experiment_type=ExperimentType.DECOMPOSED_HOLISTIC,
+        llm=LLMConfig(
+            provider="openai_compatible",
+            max_tokens=4096,
+            timeout=120.0,
+            streaming=False,
+            tool_choice="required",
+            structured_output_method="function_calling",
+            model_name="test-model",
+        ),
+        retrieval=RetrievalConfig(
+            n_ex_per_score=0, max_examples=0, examples_selection=ExamplesSelection.ZERO_SHOT
+        ),
+        final_agent_procedure=FinalAgentProcedure.none(),
+    )
+    assert experiment.name.startswith("RQ2_rd_decomposed_")
+    llm = _FakeSequentialChatModel(
+        [
+            [
+                _decomposed_entry("ideas", 4, "well developed"),
+                _decomposed_entry("organization", 2, "clear structure"),
+            ]
+        ]
+    )
+    records = Grader(experiment).grade(rubric, submission, llm)
+    assert isinstance(records, list)
+    assert [r.human_assessment.criterion.name for r in records] == [
+        "ideas",
+        "organization",
+    ]
+    assert [r.llm_assessment.criterion.name for r in records] == [
+        "ideas",
+        "organization",
+    ]
+    assert [r.llm_assessment.score.rounded_score for r in records] == [4, 2]
+    assert llm.calls == 1
+
+
+def test_decomposed_records_keep_their_criterion_tags_through_writer_and_reuse(rubric, submission):
+    """Each judgment a decomposed job returns writes as its own row tagged with its criterion,
+    and the reuse loader reconstructs the same tagged assessments — per-criterion rows included."""
+    from abaes_eval_fwk.config.reuse_config import ReuseConfig
+    from abaes_eval_fwk.experiment.result.results_saver import _row_for
+    from abaes_eval_fwk.experiment.setup.reuse_loader import _grading_record_from_row
+
+    experiment = Experiment(
+        rq=ResearchQuestion.RQ2_rd,
+        experiment_type=ExperimentType.DECOMPOSED_HOLISTIC,
+        llm=LLMConfig(
+            provider="openai_compatible",
+            max_tokens=4096,
+            timeout=120.0,
+            streaming=False,
+            tool_choice="required",
+            structured_output_method="function_calling",
+            model_name="test-model",
+        ),
+        retrieval=RetrievalConfig(
+            n_ex_per_score=0, max_examples=0, examples_selection=ExamplesSelection.ZERO_SHOT
+        ),
+        final_agent_procedure=FinalAgentProcedure.none(),
+    )
+    llm = _FakeSequentialChatModel(
+        [
+            [
+                _decomposed_entry("ideas", 4, "well developed", 0.8),
+                _decomposed_entry("organization", 2, "clear structure", 0.6),
+            ]
+        ]
+    )
+    records = Grader(experiment).grade(rubric, submission, llm)
+    assert isinstance(records, list)
+    rows = [_row_for(r, experiment, rubric, ReuseConfig()) for r in records]
+    assert [row["criterion"] for row in rows] == ["ideas", "organization"]
+    assert [row["pred_score_rounded"] for row in rows] == [4, 2]
+    reloaded = [_grading_record_from_row(row, rubric) for row in rows]
+    assert [r.llm_assessment.criterion.name for r in reloaded] == [
+        "ideas",
+        "organization",
+    ]
+    assert [r.llm_assessment.score.rounded_score for r in reloaded] == [4, 2]

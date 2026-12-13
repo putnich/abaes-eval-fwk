@@ -18,7 +18,7 @@ from langgraph.graph import END, START, StateGraph
 
 from abaes_eval_fwk.config.retrieval_config import RetrievalConfig
 from abaes_eval_fwk.config.reuse_config import ReuseConfig
-from abaes_eval_fwk.core.agents import HolisticGradingAgent, SpecialistAgent
+from abaes_eval_fwk.core.agents import DecomposedGradingAgent, HolisticGradingAgent, SpecialistAgent
 from abaes_eval_fwk.core.agents.final_agent import FinalAgentVariantFactory, ReviewFinalAgent
 from abaes_eval_fwk.core.models.assessment import (
     GradingRecord,
@@ -86,13 +86,24 @@ class GradingState(TypedDict, total=False):
     independent_records: list[GradingRecord]
     is_criterion: bool
     grading_record: GradingRecord
+    # A decomposed run's outcome: one record per criterion.
+    records: list[GradingRecord]
     # A Review run decides no score, so its node fills this slot instead of `grading_record`.
     review_record: ReviewRecord
 
 
-def _outcome(values: dict) -> GradingRecord | ReviewRecord | None:
-    """The graph's single outcome, from whichever slot this experiment's node fills."""
-    return values.get("grading_record") or values.get("review_record")
+def _outcome(
+    values: dict,
+) -> list[GradingRecord] | list[ReviewRecord]:
+    """The graph's outcome as a list, from whichever slot this experiment's node fills: the
+    decomposed node's records, else the single grading/review record wrapped."""
+    if records := values.get("records"):
+        return records
+    if grading_record := values.get("grading_record"):
+        return [grading_record]
+    if review_record := values.get("review_record"):
+        return [review_record]
+    return []
 
 
 def checkpoint_thread_id(rubric_id: str, essay_id: str, criterion_name: str) -> str:
@@ -107,14 +118,15 @@ def checkpoint_thread_id(rubric_id: str, essay_id: str, criterion_name: str) -> 
 
 
 def _matches_request(
-    record: GradingRecord | ReviewRecord, human_assessment: HumanAssessment
+    records: list[GradingRecord | ReviewRecord], human_assessment: HumanAssessment
 ) -> bool:
-    """Whether a recovered record is this submission's, not merely stored under a key like it."""
-    cached = record.human_assessment
-    return (
-        cached.submission.essay_id == human_assessment.submission.essay_id
-        and cached.criterion.name == human_assessment.criterion.name
-        and cached.submission.text == human_assessment.submission.text
+    """Whether recovered records are this submission's, not merely stored under a key like
+    it. The thread id already encodes the job's criterion, and a decomposed run's records
+    carry per-criterion human assessments by design, so identity is the submission itself."""
+    return bool(records) and all(
+        record.human_assessment.submission.essay_id == human_assessment.submission.essay_id
+        and record.human_assessment.submission.text == human_assessment.submission.text
+        for record in records
     )
 
 
@@ -178,7 +190,7 @@ def build_graph(ctx: _RunContext, checkpointer: BaseCheckpointSaver | None = Non
             human_assessment,
             rubric.holistic_criterion(),
         )
-        llm_assessment = _worded(HolisticGradingAgent(experiment.prompts.holistic)).grade(
+        (llm_assessment,) = _worded(HolisticGradingAgent(experiment.prompts.holistic)).grade(
             rubric,
             human_assessment,
             ctx.llm,
@@ -207,7 +219,7 @@ def build_graph(ctx: _RunContext, checkpointer: BaseCheckpointSaver | None = Non
             human_assessment,
             human_assessment.criterion,
         )
-        llm_assessment = specialist.grade(
+        (llm_assessment,) = specialist.grade(
             rubric,
             human_assessment,
             ctx.llm,
@@ -221,6 +233,50 @@ def build_graph(ctx: _RunContext, checkpointer: BaseCheckpointSaver | None = Non
             reference_examples=reference_examples,
         )
         return {"grading_record": grading_record}
+
+    def node_decomposed(state: GradingState) -> GradingState:
+        """Holistic decomposed: the holistic agent scoring every criterion in one call."""
+        rubric = state["rubric"]
+        human_assessment = state["human_assessment"]
+        reference_examples = _get_reference_examples(
+            rubric,
+            ctx.calibration_pools.get(rubric.rubric_id),
+            experiment.retrieval,
+            human_assessment,
+            rubric.holistic_criterion(),
+        )
+        assessments = _worded(DecomposedGradingAgent(experiment.prompts.decomposed)).grade(
+            rubric,
+            human_assessment,
+            ctx.llm,
+            reference_examples=reference_examples,
+            rq=experiment.rq,
+            reasoning=experiment.llm.reasoning,
+        )
+        records: list[GradingRecord] = []
+        for assessment in assessments:
+            criterion = rubric.get_criterion(assessment.criterion.name)
+            if criterion is None:
+                raise ValueError(
+                    f"Decomposed assessment names unknown criterion: {assessment.criterion.name!r}"
+                )
+            judged = (
+                human_assessment
+                if criterion.name == human_assessment.criterion.name
+                else HumanAssessment(
+                    submission=human_assessment.submission,
+                    human_score=human_assessment.human_score,
+                    criterion=criterion,
+                )
+            )
+            records.append(
+                GradingRecord(
+                    human_assessment=judged,
+                    llm_assessment=assessment,
+                    reference_examples=reference_examples,
+                )
+            )
+        return {"records": records}
 
     def node_final_agent(state: GradingState) -> GradingState:
         """Adjudicate caller-supplied results into one holistic assessment."""
@@ -239,7 +295,7 @@ def build_graph(ctx: _RunContext, checkpointer: BaseCheckpointSaver | None = Non
             .produce()
         )
         agent.source_labels = ctx.reuse.source_models
-        llm_assessment = agent.grade(
+        (llm_assessment,) = agent.grade(
             rubric,
             human_assessment,
             ctx.llm,
@@ -288,6 +344,11 @@ def build_graph(ctx: _RunContext, checkpointer: BaseCheckpointSaver | None = Non
         builder.add_node("grade_specialist", node_grade_specialist)
         builder.add_edge(START, "grade_specialist")
         builder.add_edge("grade_specialist", END)
+
+    elif experiment.experiment_type == ExperimentType.DECOMPOSED_HOLISTIC:
+        builder.add_node("decomposed", node_decomposed)
+        builder.add_edge(START, "decomposed")
+        builder.add_edge("decomposed", END)
 
     elif experiment.experiment_type == ExperimentType.FINAL_AGENT:
         builder.add_node("final_agent", node_final_agent)
@@ -409,8 +470,10 @@ class Grader:
         independent_records: list[GradingRecord] | None = None,
         is_criterion: bool = False,
         review_cache: ReviewCache | None = None,
-    ) -> GradingRecord | ReviewRecord:
-        """Grade one submission and return its record — a ReviewRecord on a Review run, which decides no score."""
+    ) -> list[GradingRecord] | list[ReviewRecord]:
+        """Grade one submission and return its record(s) as a list — one per judgment (per
+        criterion on a decomposed run), or one ReviewRecord on a Review run, which decides
+        no score."""
         # Run-invariant inputs go on the context, not into the checkpointed state. Workers all
         # pass the same `llm`/`review_cache`, and a rubric_id's pool is always the same object.
         self._ctx.llm = llm
@@ -428,7 +491,7 @@ class Grader:
 
         if self._checkpointer is None:
             state = self._graph.invoke(initial)
-            return _outcome(state)  # type: ignore[return-value]
+            return _outcome(state)
 
         config = {
             "configurable": {
@@ -446,4 +509,4 @@ class Grader:
         if not existing.next and cached and _matches_request(cached, human_assessment):
             return cached
         state = self._graph.invoke(None if existing.next else initial, config=config)
-        return _outcome(state)  # type: ignore[return-value]
+        return _outcome(state)

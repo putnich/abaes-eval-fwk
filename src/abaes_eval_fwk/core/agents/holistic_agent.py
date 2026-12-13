@@ -40,7 +40,21 @@ class HolisticGradingAgent(BaseAgent):
         result: dict,
         usage,
         rubric: Rubric,
-    ) -> LLMAssessment:
+    ) -> list[LLMAssessment]:
         """Parse raw LLM response dict into a standardized LLMAssessment instance."""
+        entries = result.get("root") or []
+        if len(entries) != 1:
+            raise ValueError(
+                f"holistic grading returned {len(entries)} judgments, expected exactly one"
+            )
         scale = rubric.total_score_range()
-        return parse_grading_result(result, scale.min, scale.max, usage, rubric.is_nominal)
+        return [
+            parse_grading_result(
+                entries[0],
+                scale.min,
+                scale.max,
+                usage,
+                rubric.is_nominal,
+                rubric.holistic_criterion(),
+            )
+        ]

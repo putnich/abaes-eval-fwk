@@ -310,6 +310,7 @@ def test_a_project_overrides_one_template_and_keeps_the_other(tmp_path):
     resolved = prompts_config({"holistic": override}, tmp_path)
     assert resolved.holistic == override
     assert resolved.criterion_specialized == default_prompts_config().criterion_specialized
+    assert resolved.decomposed == default_prompts_config().decomposed
 
 
 def test_a_template_may_live_in_its_own_file_beside_the_configuration(tmp_path):
@@ -352,6 +353,14 @@ def test_a_template_missing_an_essential_placeholder_is_rejected(tmp_path, templ
         prompts_config({"holistic": template}, tmp_path)
 
 
+def test_a_decomposed_template_missing_criteria_guidelines_is_rejected(tmp_path):
+    with pytest.raises(ValueError, match="missing required placeholders.*criteria_guidelines"):
+        prompts_config(
+            {"decomposed": "Grade {student_work} {score_min}{score_max}{examples_block}"},
+            tmp_path,
+        )
+
+
 def test_an_unknown_prompt_slot_is_rejected(tmp_path):
     with pytest.raises(ValueError, match="prompts"):
         prompts_config({"final_agent": "anything"}, tmp_path)
@@ -362,12 +371,16 @@ def test_the_shipped_templates_are_the_packaged_yaml_ones():
     from abaes_eval_fwk.core.agents.prompts.criterion_specialized_grading_prompts import (
         CRITERION_SPECIALIZED_GRADING_PROMPT,
     )
+    from abaes_eval_fwk.core.agents.prompts.decomposed_grading_prompts import (
+        DECOMPOSED_GRADING_PROMPT,
+    )
     from abaes_eval_fwk.core.agents.prompts.holistic_grading_prompts import (
         HOLISTIC_GRADING_PROMPT,
     )
 
     assert HOLISTIC_GRADING_PROMPT == default_prompts_config().holistic
     assert CRITERION_SPECIALIZED_GRADING_PROMPT == default_prompts_config().criterion_specialized
+    assert DECOMPOSED_GRADING_PROMPT == default_prompts_config().decomposed
 
 
 def test_an_agent_renders_the_configured_template(rubric, submission):

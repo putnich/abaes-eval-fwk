@@ -9,6 +9,7 @@
 #                   reference_comparison_step, scale_description
 #   holistic        rubric_guidelines
 #   criterion       criterion_label, criterion_guidelines
+#   decomposed      criteria_guidelines
 # student_work, score_min, score_max, examples_block and the slot's own guidelines are required:
 # a template without them would grade nothing, or would silently drop retrieved examples.
 #
@@ -73,6 +74,35 @@ prompts:
     2. Compare the submission against the criterion score level guidelines to determine which score it most closely resembles for {criterion_label}.{examples_comparison_step} Evaluate only {criterion_label} criterion — ignore strengths or weaknesses in other dimensions.{source_verification_step}
     3. Compare against adjacent criterion score level guidelines to verify the score determined in step 2.
     4. Assign a score within {score_min}–{score_max}. Provide a brief justification of your grading decision, grounded in the rubric criterion's score-level guidelines and specific evidence from the submission.{brevity_instruction}
+
+  # Every rubric criterion, judged in one call by one agent (RQ2_rd): decomposition without the
+  # specialists' isolation. Criteria are combined afterwards by the rubric's aggregation.
+  decomposed: |-
+    You are an expert evaluator for student {assignment_type}s. You will assess each rubric criterion separately, in the order given, and report a score for every criterion.
+
+    Prompt given to the student:
+    """
+    {assignment_prompt}
+    """{source_essay}
+
+    Scoring rubric — judge each criterion against its own guidelines:
+    """
+    {criteria_guidelines}
+    """
+
+    Official score range per criterion: {score_min}–{score_max}
+    {examples_block}
+
+    Student submission to grade:
+    """
+    {student_work}
+    """
+
+    Follow this grading process:
+    1. Read every criterion's score level guidelines and identify what distinguishes each score.
+    2. For each criterion, in the order listed, compare the submission against that criterion's guidelines to determine which score it most closely resembles.{examples_comparison_step}{source_verification_step}
+    3. Compare against adjacent score level guidelines to verify each criterion's score.
+    4. Report one entry per criterion, naming it exactly as headed above. For every criterion, provide a brief justification grounded in its guidelines and specific evidence from the submission, then assign that criterion's score within {score_min}–{score_max}. Do not assign an overall score: the criteria are combined afterwards.{brevity_instruction}
 
   # Few-shot examples, sent only when retrieval supplies them: the heading above them and the
   # sentence grading step 2 adds about them. Plain text, not templates.

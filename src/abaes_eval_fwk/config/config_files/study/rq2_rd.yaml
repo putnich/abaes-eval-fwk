@@ -1,0 +1,63 @@
+# Rubric decomposition (RQ2_rd): one agent scores every criterion in a single call
+# (architecture: decomposed_holistic), against the same model's holistic baseline.
+experiments:
+- name: model_a-rq2_rd-holistic
+  rq: RQ2_rd
+  model: model_a
+  architecture: holistic
+  retrieval: hybrid
+  reasoning: ""
+- name: model_a-rq2_rd-decomposed
+  rq: RQ2_rd
+  model: model_a
+  architecture: decomposed_holistic
+  retrieval: hybrid
+  reasoning: ""
+  control:
+    baseline: model_a-rq2_rd-holistic
+    "on": [architecture]
+- name: model_b-rq2_rd-holistic
+  rq: RQ2_rd
+  model: model_b
+  architecture: holistic
+  retrieval: hybrid
+  reasoning: ""
+- name: model_b-rq2_rd-decomposed
+  rq: RQ2_rd
+  model: model_b
+  architecture: decomposed_holistic
+  retrieval: hybrid
+  reasoning: ""
+  control:
+    baseline: model_b-rq2_rd-holistic
+    "on": [architecture]
+- name: model_c-rq2_rd-holistic
+  rq: RQ2_rd
+  model: model_c
+  architecture: holistic
+  retrieval: hybrid
+  reasoning: ""
+- name: model_c-rq2_rd-decomposed
+  rq: RQ2_rd
+  model: model_c
+  architecture: decomposed_holistic
+  retrieval: hybrid
+  reasoning: ""
+  control:
+    baseline: model_c-rq2_rd-holistic
+    "on": [architecture]
+- name: model_final-rq2_rd-holistic
+  rq: RQ2_rd
+  model: model_final
+  architecture: holistic
+  retrieval: hybrid
+  reasoning: ""
+- name: model_final-rq2_rd-decomposed
+  rq: RQ2_rd
+  model: model_final
+  architecture: decomposed_holistic
+  retrieval: hybrid
+  reasoning: ""
+  control:
+    baseline: model_final-rq2_rd-holistic
+    "on": [architecture]

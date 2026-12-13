@@ -423,11 +423,12 @@ def grading_records(csv_path: Path) -> dict[str, list[GradingRecord]]:
         usage = TokenUsage(
             int(row.get("prompt_tokens") or 0), int(row.get("completion_tokens") or 0)
         )
+        named = Criterion(criterion, [])
         record = GradingRecord(
             HumanAssessment(
                 StudentSubmission(essay_id, row.get("essay_text", "")),
                 int(human),
-                Criterion(criterion, []),
+                named,
             ),
             LLMAssessment(
                 PredictedScore(prediction),
@@ -435,6 +436,7 @@ def grading_records(csv_path: Path) -> dict[str, list[GradingRecord]]:
                 float(row["confidence"]) if row.get("confidence") else None,
                 reasoning=row.get("reasoning") or None,
                 statistics=Statistics(token_usage=usage),
+                criterion=named,
             ),
         )
         records_by_dataset.setdefault(dataset, []).append(record)
@@ -457,14 +459,15 @@ def metrics_input_init(
             records, key=lambda r: r.human_assessment.essay_id
         ):
             rows = list(grouped)
-            holistic = all(r.human_assessment.criterion.name == "holistic" for r in rows)
             official = official_human_score(datasets, label, essay_id)
             if official is None:
                 raise ValueError(f"No official overall human score for {label}/{essay_id}")
-            if holistic:
-                if len(rows) != 1:
+            holistic_rows = [r for r in rows if r.human_assessment.criterion.name == "holistic"]
+            if holistic_rows:
+                if len(holistic_rows) != 1:
                     raise ValueError(f"Expected one holistic score for {label}/{essay_id}")
-                raw_prediction = rows[0].llm_assessment.score.raw_score
+                final = holistic_rows[0]
+                raw_prediction = final.llm_assessment.score.raw_score
                 scale = rubric.total_score_range()
                 if (
                     not math.isfinite(raw_prediction)
@@ -474,17 +477,19 @@ def metrics_input_init(
                         f"Holistic prediction outside [{scale.min}, {scale.max}] "
                         f"for {label}/{essay_id}"
                     )
-                pred = rows[0].llm_assessment.score.rounded_score
-                human = rows[0].human_assessment.human_score
-                if official is not None and official != human:
+                pred = final.llm_assessment.score.rounded_score
+                human = final.human_assessment.human_score
+                if official != human:
                     raise ValueError(
                         f"Results human score differs from official overall for {label}/{essay_id}"
                     )
+                scored_rows = holistic_rows
             else:
-                if official is None:
-                    raise ValueError(f"No official overall human score for {label}/{essay_id}")
                 pred, human = aggregate_criteria(rubric, rows), official
-            tokens = sum(r.llm_assessment.statistics.token_usage.completion_tokens for r in rows)
+                scored_rows = rows
+            tokens = sum(
+                r.llm_assessment.statistics.token_usage.completion_tokens for r in scored_rows
+            )
             group.inputs.append(MetricsInput(essay_id, pred, human, tokens))
         sets.append(group)
     return sets

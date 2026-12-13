@@ -41,7 +41,13 @@ EXPERIMENT_KEYS = {
     "disagreement_threshold",
     "control",
 }
-ARCHITECTURES = {"holistic", "criterion_specialized", "final_agent", "non_grading"}
+ARCHITECTURES = {
+    "holistic",
+    "criterion_specialized",
+    "decomposed_holistic",
+    "final_agent",
+    "non_grading",
+}
 
 
 @dataclass(frozen=True)
@@ -89,8 +95,8 @@ class ExperimentSpec:
             raise ValueError(
                 f"Experiment names must be unique filesystem-safe names: {self.name!r}"
             )
-        if self.rq not in {"RQ1", "RQ2", "RQ3", "RQ4"}:
-            raise ValueError(f"{self.name}: rq must be RQ1, RQ2, RQ3, or RQ4")
+        if self.rq not in {"RQ1", "RQ2", "RQ3", "RQ4", "RQ2_rd"}:
+            raise ValueError(f"{self.name}: rq must be RQ1, RQ2, RQ3, RQ4, or RQ2_rd")
         if (self.reasoning or "") not in REASONING_KEYS:
             raise ValueError(
                 f"{self.name}: reasoning must be quoted 'yes', 'no', no_think, or empty"

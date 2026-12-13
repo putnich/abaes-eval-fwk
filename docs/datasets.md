@@ -120,10 +120,8 @@ hf download nkazi/MohlerASAG --repo-type dataset --local-dir data/MohlerASAG
   (`reference_answer`, sets 1, 2, 5, 6, and 10) as its reference answer. Enable a set by
   uncommenting its entry in `config/datasets.yaml`.
 
-The criterion specialists grade the same three content criteria on every corpus, since
-short-answer scoring judges content rather than writing. They follow the SemEval-2013 Task 7
-labels (Dzikovska et al., 2013), where non-domain and irrelevant answers fail the first,
-contradictory ones the second, and partially correct ones the third:
+Mohler and ASAP-SAS grade the same three content criteria, since short-answer scoring judges
+content rather than writing:
 
 | Criterion | Asks |
 |---|---|
@@ -131,9 +129,12 @@ contradictory ones the second, and partially correct ones the third:
 | `correctness` | Is what it states correct and consistent with the reference answer and source text? |
 | `completeness` | Does it give what the item requires, including any support the question asks for? |
 
-The SemEval rubrics grade them as 0/1 facets combined by the task's decision list. Mohler and
-ASAP-SAS grade them on the dataset's scale, and `extensions.aggregation:content_minimum` takes the
-lowest, since a full score needs all three. Completeness is written per item from the official
+The SemEval-2013 Task 7 rubrics (Dzikovska et al., 2013) instead grade four binary facets —
+`domain_content`, `addresses_question`, `contradicts_reference`, and `complete` — combined by
+the task's decision list gravest-first (`extensions.aggregation`): non-domain answers fail
+first, irrelevant ones second, contradictory ones third. Mohler and ASAP-SAS grade their three
+criteria on the dataset's scale, and `extensions.aggregation:content_minimum` takes the lowest,
+since a full score needs all three. Completeness is written per item from the official
 rubric, so it carries ASAP-SAS's key-element counts and the parts its rubrics credit. Support for
 an answer counts under completeness, and its accuracy under correctness, rather than as a criterion
 of its own: the official rubrics give it as extra credit, which a minimum would turn into a
@@ -143,6 +144,14 @@ on a run of your own, score its criterion grades both ways:
 ```bash
 abaes-eval-fwk compare benchmark.yaml run.csv run.csv --variant-criteria-aggregation mean
 ```
+
+The `decomposed_holistic` architecture (RQ2_rd; `config/rq2_rd.yaml` in the template) is the holistic agent
+given this decomposed rubric instead: its one call scores every criterion — the graded three
+or the four SemEval facets — in rubric order, and returns one assessment per criterion, so a
+run writes the same per-criterion rows as a specialist run and evaluation combines them with
+the same aggregation. Against the criterion specialists (RQ2), which judge
+each criterion in its own isolated call, that contrast isolates what isolation itself adds or
+costs.
 
 Calibration answers come from each corpus's train split, up to `calibration.max_per_score` per
 question and label. Evaluation answers come from the test split the entry names, so no test answer

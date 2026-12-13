@@ -15,19 +15,23 @@ from abaes_eval_fwk.core.models.rubric import Rubric
 
 
 class ResearchQuestion(str, Enum):
-    """Which research question (RQ1-RQ4) an experiment variant targets."""
+    """Which research question (RQ1-RQ4, RQ2_rd) an experiment variant targets."""
 
     RQ1 = "RQ1"  # Example retrieval: zero-shot vs semantic/hybrid/lexical/random similarity
     RQ2 = "RQ2"  # Criterion specialization: per-criterion specialists vs holistic
+    RQ2_rd = "RQ2_rd"  # Rubric decomposition: one agent scores every criterion in a single call vs holistic
     RQ3 = "RQ3"  # Reasoning (Qwen): model's native thinking mode on/off
     RQ4 = "RQ4"  # Final-agent procedures: Adjudication vs Adjudication with Review
 
 
 class ExperimentType(str, Enum):
-    """Supported grading architecture modes (RQ1-RQ4)."""
+    """Supported grading architecture modes (RQ1-RQ4, RQ2_rd)."""
 
     HOLISTIC = "holistic"
     CRITERION_SPECIALIZED = "criterion_specialized"
+    DECOMPOSED_HOLISTIC = (
+        "decomposed_holistic"  # one call scoring every criterion; combined by criteria_aggregation
+    )
     FINAL_AGENT = "final_agent"
     NON_GRADING = "non_grading"  # consumes prior results but decides no score of its own
 

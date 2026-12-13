@@ -118,7 +118,7 @@ def grade_dataframe(
             try:
                 is_criterion, reuse_records, independent_records = reuse_lookup(setup, essay_id)
 
-                record = grader.grade(
+                records = grader.grade(
                     rubric=setup.rubric,
                     human_assessment=human_assessment,
                     llm=llm,
@@ -129,9 +129,10 @@ def grade_dataframe(
                     review_cache=review_cache,
                 )
 
-                logger.info(record.log_summary)
-                logger.debug(record.log_detail)
-                writer.append(record, setup.rubric)
+                logger.info(records[-1].log_summary)
+                logger.debug(records[-1].log_detail)
+                for grading_record in records:
+                    writer.append(grading_record, setup.rubric)
 
             except Exception as exc:  # noqa: BLE001
                 logger.error(

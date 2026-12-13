@@ -563,7 +563,7 @@ class BaseFinalAgent(BaseAgent, ABC):
             state.result, scale.min, scale.max, state.cb.usage, state.rubric.is_nominal
         )
 
-    def _attempt(self, inputs: dict, rubric: Rubric) -> LLMAssessment:
+    def _attempt(self, inputs: dict, rubric: Rubric) -> list[LLMAssessment]:
         """Run this agent's four fixed stages — intro, items, structure-specific final turn,
         parse — as one LCEL pipeline, so every concrete agent shares the same shape and only
         `_final_turn` differs by structure."""
@@ -573,7 +573,7 @@ class BaseFinalAgent(BaseAgent, ABC):
             | RunnableLambda(self._final_turn)
             | RunnableLambda(self._parse_result)
         )
-        return pipeline.invoke(_AttemptState(inputs=inputs, rubric=rubric))
+        return [pipeline.invoke(_AttemptState(inputs=inputs, rubric=rubric))]
 
     # ── structure-axis stubs (implemented by CriterionStructure / HolisticStructure) ──────────
 
@@ -996,9 +996,9 @@ class ReviewFinalAgent(BaseFinalAgent):
         inputs = self._build_inputs_and_tools(
             results, rubric, human_assessment.submission.text, question=question
         )
-        return self._run_chain(inputs, rubric)  # type: ignore[return-value]
+        return self._run_chain(inputs, rubric)[0]  # type: ignore[return-value]
 
-    def _attempt(self, inputs: dict, rubric: Rubric) -> ReviewRecord:  # type: ignore[override]
+    def _attempt(self, inputs: dict, rubric: Rubric) -> list[ReviewRecord]:  # type: ignore[override]
         """The whole attempt is the one review turn — no items loop, no synthesis, no parse."""
         assert self._reviewer is not None
         (item,) = inputs["items"]
@@ -1016,12 +1016,14 @@ class ReviewFinalAgent(BaseFinalAgent):
             guidelines=item.guidelines,
             scale=item.scale,
         )
-        return ReviewRecord(
-            human_assessment=self._human_assessment,
-            review=Review(**review),
-            label=review_label(item.label, model),
-            statistics=Statistics(token_usage=cb.usage),
-        )
+        return [
+            ReviewRecord(
+                human_assessment=self._human_assessment,
+                review=Review(**review),
+                label=review_label(item.label, model),
+                statistics=Statistics(token_usage=cb.usage),
+            )
+        ]
 
     def _build_grading_items(
         self,

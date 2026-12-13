@@ -80,10 +80,10 @@ def source_experiment(path: str) -> str:
 
 
 def source_is_criterion(path: str, rubric: Rubric) -> bool:
-    """True when a prior results CSV holds per-criterion rows rather than one holistic row per essay. A non-grading Review run needs this before its sample is built, so it fans out one job per source row."""
+    """True when a prior results CSV holds only per-criterion rows per essay (a specialist run's, or a decomposed run's). A non-grading Review run needs this before its sample is built, so it fans out one job per source row."""
     holistic = rubric.holistic_criterion().name
-    return any(
-        rows[0][ResultsField.CRITERION] != holistic
+    return all(
+        holistic not in {row[ResultsField.CRITERION] for row in rows}
         for rows in read_rows(path, rubric.rubric_id).values()
     )
 
@@ -111,6 +111,7 @@ def _grading_record_from_row(row: dict, rubric: Rubric) -> GradingRecord:
         justification=row.get(ResultsField.JUSTIFICATION, ""),
         confidence=float(confidence) if confidence else None,
         reasoning=row.get(ResultsField.REASONING) or None,
+        criterion=criterion,
         statistics=Statistics(
             token_usage=TokenUsage(
                 prompt_tokens=int(row.get(ResultsField.PROMPT_TOKENS) or 0),
@@ -130,7 +131,7 @@ def load_reused_results(
     rubric: Rubric,
     essay_ids: Iterable[str] | None = None,
 ) -> tuple[bool, dict[str, list[GradingRecord]]]:
-    """Load prior results from a CSV file for a set of essays, as Assessments. Holistic CSVs yield one GradingRecord per essay; criterion-specialized CSVs yield every specialist's GradingRecord per essay, since the FinalAgent decides per-criterion outcomes itself rather than being handed a pre-combined score."""
+    """Load prior results from a CSV file for a set of essays, as Assessments. Holistic CSVs yield one GradingRecord per essay; per-criterion CSVs (specialist or decomposed runs) yield every criterion's GradingRecord per essay, since the FinalAgent decides per-criterion outcomes itself rather than being handed a pre-combined score."""
     by_essay = read_rows(path, rubric.rubric_id)
     if essay_ids is not None:
         wanted = {str(e) for e in essay_ids}
@@ -139,14 +140,21 @@ def load_reused_results(
         raise ValueError(f"'{path}' shares no essays with rubric '{rubric.rubric_id}'.")
 
     holistic_name = rubric.holistic_criterion().name
-    is_criterion = any(
-        rows[0][ResultsField.CRITERION] != holistic_name for rows in by_essay.values()
+    is_criterion = all(
+        holistic_name not in {row[ResultsField.CRITERION] for row in rows}
+        for rows in by_essay.values()
     )
 
     results = {
         eid: [_grading_record_from_row(row, rubric) for row in rows]
         for eid, rows in by_essay.items()
     }
+    if not is_criterion:
+        results = {
+            eid: [r for r in records if r.human_assessment.criterion.name == holistic_name]
+            or records
+            for eid, records in results.items()
+        }
     if not is_criterion and any(len(records) != 1 for records in results.values()):
         raise ValueError("Holistic reuse requires exactly one result per essay")
     if is_criterion:

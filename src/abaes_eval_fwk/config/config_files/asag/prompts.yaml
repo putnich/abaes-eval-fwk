@@ -58,6 +58,35 @@ prompts:
     3. Compare against adjacent criterion score level guidelines to verify the score determined in step 2.
     4. Assign a score within {score_min}–{score_max}. Provide a brief justification of your grading decision, grounded in the rubric criterion's score-level guidelines and specific evidence from the answer.{brevity_instruction}
 
+  # Every rubric criterion (the ASAG facets), judged in one call (RQ2_rd): the criteria in rubric
+  # order, each justified before it is scored, combined afterwards by the rubric's decision list.
+  decomposed: |-
+    You are an expert evaluator for student {assignment_type}s. You will assess each rubric criterion separately, in the order given, and report a score for every criterion. Do not assign an overall label: the criterion scores are combined afterwards.
+
+    Question given to the student:
+    """
+    {assignment_prompt}
+    """{reference_answer}{source_essay}
+
+    Scoring rubric — judge each criterion against its own guidelines:
+    """
+    {criteria_guidelines}
+    """
+
+    Official score range for every criterion: {score_min}–{score_max}
+    {examples_block}
+
+    Student answer to grade:
+    """
+    {student_work}
+    """
+
+    Follow this grading process:
+    1. Read every criterion's score level guidelines and identify what distinguishes each score.
+    2. For each criterion, in the order listed, compare the answer against that criterion's guidelines to determine which score it fits.{reference_comparison_step}{examples_comparison_step}{source_verification_step}
+    3. Compare against the closest alternative scores to verify each criterion's score.
+    4. Report one entry per criterion, naming it exactly as headed above. For every criterion, provide a brief justification grounded in its guidelines and specific evidence from the answer, then assign that criterion's score. Do not assign an overall score or label.{brevity_instruction}
+
   # The reference answer shows correct content; these say the examples show the raters' strictness.
   examples_heading: "Scored examples (other students' answers with the score or label human raters gave each one; they show how strictly the raters apply the rubric, not what the correct content is):"
   examples_step: Also compare it with the scored examples, and grade as strictly or as leniently as the raters who scored them did.

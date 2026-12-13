@@ -14,6 +14,9 @@ flowchart LR
         c1["1 job per essay × criterion"] --> c2["SpecialistAgent<br/>one criterion only,<br/>independent call"] --> c3["criterion scores"]
         c3 --> c4["criteria_aggregation<br/>mean · sum · weighted · callable"] --> c5["overall score"]
     end
+    subgraph D["decomposed_holistic"]
+        d1["1 job per essay"] --> d2["DecomposedGradingAgent<br/>holistic agent, every criterion<br/>in one call"] --> d3["per-criterion scores"]
+    end
     subgraph F["final_agent"]
         f1["1 job per essay"] --> f2["final agent over prior<br/>candidate assessments"] --> f3["adjudicated score"]
     end
@@ -26,17 +29,30 @@ flowchart LR
 |---|---|---|---|
 | `holistic` | `none` | 1 (+ retries) | no |
 | `criterion_specialized` | `none` | one per criterion, each in its own conversation | no |
+| `decomposed_holistic` | `none` | 1 (every criterion in the one call) | no |
 | `final_agent` | `pool_average` | 0 | ≥ 2 candidate files |
 | `final_agent` | `disagreement` | 0 or 1 per item (justification only, on agreement) | ≥ 2 candidates + the final model's independent run |
 | `final_agent` | `review_based` | one review per candidate per item (cacheable) + 0 or 1 per item | ≥ 2 candidates + independent run |
 | `non_grading` | `review` | one per source assessment | exactly 1 source file |
 
 For final agents, an item is the essay when the candidates are holistic, or one criterion when
-they're criterion-specialized; criterion candidates add one synthesis turn per essay.
+they're per-criterion (specialist or decomposed runs); criterion candidates add one synthesis
+turn per essay.
 
 Specialists never see the other criteria, so one criterion's judgment can't anchor another's.
-Every architecture is evaluated against the dataset's overall human score. Criterion scores are
-kept per row and combined with the rubric's `criteria_aggregation`.
+Every architecture is evaluated against the dataset's overall human score. A specialist run
+keeps its criterion scores per row, combined with the rubric's `criteria_aggregation`.
+
+`decomposed_holistic` is the holistic agent given a decomposed rubric: the same one job and one call per
+essay, but the prompt presents every criterion and the model scores each in turn — justifying
+before scoring, assigning no overall score. It returns exactly those judgments — one
+`LLMAssessment` per criterion, each tagged with its criterion — so a decomposed run writes
+the same per-criterion rows as a specialist run, and combining them is downstream's job:
+evaluation applies the rubric's `criteria_aggregation` to them as it does to specialist
+scores, and a final-agent run can adjudicate over a decomposed run as a candidate source.
+Read together, `decomposed_holistic` vs.
+`holistic` (RQ2_rd) isolates decomposition-plus-aggregation, the specialists vs. `holistic`
+(RQ2) bundle it with isolation, and specialists vs. `decomposed_holistic` isolates isolation itself.
 
 All agents share `BaseAgent`. It renders the template from `prompts`, binds the structured-output
 schema, retries up to `runtime.max_attempts`, records tokens and timing, and optionally logs the

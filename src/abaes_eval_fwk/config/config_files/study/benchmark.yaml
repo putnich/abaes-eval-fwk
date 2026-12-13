@@ -11,5 +11,6 @@ components:
   experiments:
   - config/rq1.yaml
   - config/rq2.yaml
+  - config/rq2_rd.yaml
   - config/rq3.yaml
   - config/rq4.yaml

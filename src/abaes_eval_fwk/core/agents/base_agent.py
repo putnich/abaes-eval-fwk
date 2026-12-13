@@ -20,7 +20,7 @@ from pydantic import BaseModel
 
 from abaes_eval_fwk.config.llm_config import Reasoning
 from abaes_eval_fwk.config.prompts_config import default_prompts_config
-from abaes_eval_fwk.core.agents.schemas.results import GradingResponse
+from abaes_eval_fwk.core.agents.schemas.results import GradingResponseList
 from abaes_eval_fwk.core.llm.llm_loader import structured_output
 from abaes_eval_fwk.core.models.assessment import HumanAssessment, LLMAssessment, TokenUsage
 from abaes_eval_fwk.core.models.experiment import ResearchQuestion
@@ -62,7 +62,7 @@ def _is_context_overflow(exc: openai.BadRequestError) -> bool:
 
 
 class _StructuredResult(TypedDict):
-    """Shape of `with_structured_output(GradingResponse, include_raw=True)`'s output."""
+    """Shape of `with_structured_output(GradingResponseList, include_raw=True)`'s output."""
 
     raw: AIMessage
     parsed: BaseModel | None
@@ -141,7 +141,7 @@ class BaseAgent(ABC):
         if self._prompt_template is None:
             raise RuntimeError("subclass must supply a prompt_template")
         prompt = PromptTemplate.from_template(self._prompt_template) | (lambda p: p.text)
-        structured_llm = structured_output(llm, GradingResponse)
+        structured_llm = structured_output(llm, GradingResponseList)
         if reasoning == Reasoning.NO_THINK:
             # DeepSeek-R1-distill has no template-level thinking toggle, so an empty <think>
             # assistant turn suppresses reasoning generation instead (see llm_loader.py).
@@ -192,7 +192,7 @@ class BaseAgent(ABC):
             self._record_usage(token_usage_cb)
         return llm_response, token_usage_cb.usage
 
-    def _attempt(self, inputs: dict, rubric: Rubric) -> LLMAssessment:
+    def _attempt(self, inputs: dict, rubric: Rubric) -> list[LLMAssessment]:
         """Run one invocation and result-parsing attempt against the structured-output chain."""
         structured, usage = self._invoke(self._chain, inputs)
         parsed = structured["parsed"]
@@ -203,7 +203,10 @@ class BaseAgent(ABC):
                     "likely hit max_tokens"
                 )
             raise ValueError(f"structured output parsing failed: {structured['parsing_error']}")
-        result_dict = parsed.model_dump()
+        dumped = parsed.model_dump()
+        # The list-root grading schema dumps to a list; wrap it under its root key so
+        # reasoning injection and _parse_result keep seeing the usual dict.
+        result_dict = dumped if isinstance(dumped, dict) else {"root": dumped}
         # ChatDeepSeek stashes native <think> content here when the serving stack exposes it;
         # it's the only source for LLMAssessment.reasoning (plain ChatOpenAI drops this field).
         native_reasoning = structured["raw"].additional_kwargs.get("reasoning_content")
@@ -211,7 +214,7 @@ class BaseAgent(ABC):
             result_dict["reasoning"] = native_reasoning
         return self._parse_result(result_dict, usage, rubric)
 
-    def _attempt_with_retry(self, inputs: dict, rubric: Rubric) -> LLMAssessment:
+    def _attempt_with_retry(self, inputs: dict, rubric: Rubric) -> list[LLMAssessment]:
         """Run one attempt, retrying up to MAX_ATTEMPTS on ordinary errors; fail fast on a length limit."""
         last_error: str | None = None
         for i in range(MAX_ATTEMPTS):
@@ -229,10 +232,12 @@ class BaseAgent(ABC):
                 last_error = f"attempt {i + 1}/{MAX_ATTEMPTS}: {type(exc).__name__}: {exc}"
                 time.sleep(agent_backoff(i))
             else:
-                result.statistics.retry_error = last_error
+                for assessment in result:
+                    assessment.statistics.retry_error = last_error
                 return result
+        raise AssertionError("unreachable: every attempt returns or raises")  # pragma: no cover
 
-    def _run_chain(self, inputs: dict, rubric: Rubric) -> LLMAssessment:
+    def _run_chain(self, inputs: dict, rubric: Rubric) -> list[LLMAssessment]:
         """Run a grading chain with retry, recovering from a length-limit failure in two stages:
         first a brevity instruction at full examples, then a multi-step example-shrinking loop."""
         # (example_fraction, use_brevity_instruction) per attempt, in order.
@@ -285,11 +290,16 @@ class BaseAgent(ABC):
                 )
                 continue
 
-            result.statistics.start_time = start_time
-            result.statistics.end_time = datetime.now(UTC)
-            result.statistics.example_cap = fraction
-            result.statistics.token_usage = self._call_usage
+            end_time = datetime.now(UTC)
+            for assessment in result:
+                assessment.statistics.start_time = start_time
+                assessment.statistics.end_time = end_time
+                assessment.statistics.example_cap = fraction
+            result[-1].statistics.token_usage = self._call_usage
             return result
+        raise AssertionError(
+            "unreachable: every recovery stage returns, retries, or raises"
+        )  # pragma: no cover
 
     @abstractmethod
     def _parse_result(
@@ -297,7 +307,7 @@ class BaseAgent(ABC):
         result: dict,
         usage,
         rubric: Rubric,
-    ) -> LLMAssessment:
+    ) -> list[LLMAssessment]:
         """Parse an LLM response into this agent's result."""
         raise NotImplementedError
 
@@ -339,7 +349,7 @@ class BaseAgent(ABC):
         rq: ResearchQuestion | None = None,
         reasoning: Reasoning = Reasoning.NONE,
         **kwargs,
-    ) -> LLMAssessment:
+    ) -> list[LLMAssessment]:
         """Grade one submission with this agent's prompt and LLM. Extra kwargs (e.g."""
         self._chain = self._make_chain(llm, rq, reasoning)
         self._conversation_logger = self._make_conversation_logger(rubric, human_assessment)

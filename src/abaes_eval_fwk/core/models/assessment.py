@@ -9,7 +9,7 @@ from functools import cached_property
 from typing import TypedDict
 
 from abaes_eval_fwk.config.dataset_config import DatasetConfig
-from abaes_eval_fwk.core.models.rubric import Criterion, Rubric
+from abaes_eval_fwk.core.models.rubric import HOLISTIC_CRITERION, Criterion, Rubric
 from abaes_eval_fwk.utils.rounding import round_half_up
 
 
@@ -66,7 +66,7 @@ class PredictedScore:
 
 @dataclass(frozen=True)
 class LLMAssessment:
-    """One agent call's assessment of one submission — the model's own score and reasoning. Deliberately holds no reference back to what was assessed, so code building prompts from an LLMAssessment has no path to the ground-truth score."""
+    """One agent call's assessment of one submission for one criterion — the model's own score and reasoning. Deliberately holds no reference back to what was assessed beyond the criterion it judged, so code building prompts from an LLMAssessment has no path to the ground-truth score."""
 
     score: PredictedScore
     justification: str
@@ -75,6 +75,7 @@ class LLMAssessment:
     branch: str = ""  # final-agent verdict branch (agreement/disagreement, positive/mixed/negative)
     pool_average_score: str = ""  # final-agent pool's naive average score, regardless of branch
     statistics: Statistics = field(default_factory=Statistics)
+    criterion: Criterion = HOLISTIC_CRITERION  # the criterion judged, as in HumanAssessment;
 
 
 class ResultsField(str, Enum):

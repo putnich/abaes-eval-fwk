@@ -87,11 +87,12 @@ def build_pool_average_baseline(
             human = official_human_score(datasets, label, essay_id)
             if human is None:
                 raise ValueError(f"No official overall human score for {label}/{essay_id}")
-            # Each source's own overall score first: a holistic source has one, and a criterion
-            # source combines its criteria with the rubric's formula. The baseline is the
-            # half-up rounded mean of those overall scores, so pooling never mixes criteria
-            # across sources before aggregation. Nominal labels take the plurality instead.
-            if set(pools[0]) == {"holistic"}:
+            # Each source's own overall score first: a holistic source has one, and a
+            # per-criterion source (specialists or decomposed) combines its criteria with
+            # the rubric's formula. The baseline
+            # is the half-up rounded mean of those overall scores, so pooling never mixes
+            # criteria across sources before aggregation. Nominal labels take the plurality.
+            if "holistic" in pools[0]:
                 overall = [pool["holistic"] for pool in pools]
             else:
                 if set(pools[0]) != {c.name for c in rubric.criteria}:

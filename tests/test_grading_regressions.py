@@ -55,8 +55,8 @@ def test_a_checkpoint_record_is_returned_only_for_its_own_submission() -> None:
         StudentSubmission("c", "second essay"), 4, rubric().holistic_criterion()
     )
     record = record_for(other)
-    assert not _matches_request(record, wanted)
-    assert _matches_request(record_for(wanted), wanted)
+    assert not _matches_request([record], wanted)
+    assert _matches_request([record_for(wanted)], wanted)
 
 
 def test_a_criterion_name_that_is_not_an_identifier_keeps_its_human_score(tmp_path: Path) -> None:
@@ -146,11 +146,14 @@ def test_a_retry_reports_every_response_it_consumed(tmp_path: Path) -> None:
                     ChatGeneration(
                         message=AIMessage(
                             content=json.dumps(
-                                {
-                                    "score": 99 if self.calls == 1 else 3,
-                                    "confidence": 0.5,
-                                    "justification": "x",
-                                }
+                                [
+                                    {
+                                        "criterion": "holistic",
+                                        "score": 99 if self.calls == 1 else 3,
+                                        "confidence": 0.5,
+                                        "justification": "x",
+                                    }
+                                ]
                             ),
                             usage_metadata={
                                 "input_tokens": 10,
@@ -182,7 +185,7 @@ def test_a_retry_reports_every_response_it_consumed(tmp_path: Path) -> None:
     model = OutOfRangeThenValid()
     sample = HumanAssessment(StudentSubmission("retry", "An essay"), 3, legacy.holistic_criterion())
     with patch("abaes_eval_fwk.core.agents.base_agent.agent_backoff", return_value=0):
-        result = HolisticGradingAgent().grade(legacy, sample, model, reference_examples=[])
+        (result,) = HolisticGradingAgent().grade(legacy, sample, model, reference_examples=[])
     usage = result.statistics.token_usage
     assert model.calls == 2
     assert result.statistics.retry_error

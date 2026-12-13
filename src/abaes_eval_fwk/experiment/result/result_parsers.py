@@ -8,6 +8,7 @@ from abaes_eval_fwk.core.models.assessment import (
     Statistics,
     TokenUsage,
 )
+from abaes_eval_fwk.core.models.rubric import HOLISTIC_CRITERION, Criterion
 
 logger = logging.getLogger(__name__)
 
@@ -18,6 +19,7 @@ def parse_grading_result(
     score_max: float,
     usage: TokenUsage,
     nominal: bool = False,
+    criterion: Criterion = HOLISTIC_CRITERION,
 ) -> LLMAssessment:
     """Validate numeric score boundaries and parse LLM dictionary into a LLMAssessment object. A `nominal` score is a class code, so a fractional one is rejected rather than rounded."""
     score = float(result["score"])
@@ -34,4 +36,5 @@ def parse_grading_result(
         branch=result.get("branch", ""),
         pool_average_score=result.get("pool_average_score", ""),
         statistics=Statistics(token_usage=usage),
+        criterion=criterion,
     )

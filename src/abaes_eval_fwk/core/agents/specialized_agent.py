@@ -47,7 +47,15 @@ class SpecialistAgent(BaseAgent):
         result: dict,
         usage,
         rubric: Rubric,
-    ) -> LLMAssessment:
+    ) -> list[LLMAssessment]:
         """Parse LLM output into a LLMAssessment structured for this criterion scale."""
+        entries = result.get("root") or []
+        if len(entries) != 1:
+            raise ValueError(
+                f"specialist grading for criterion {self.criterion.name!r} returned "
+                f"{len(entries)} judgments, expected exactly one"
+            )
         scale = rubric.get_criterion_scale()
-        return parse_grading_result(result, scale.min, scale.max, usage)
+        return [
+            parse_grading_result(entries[0], scale.min, scale.max, usage, criterion=self.criterion)
+        ]

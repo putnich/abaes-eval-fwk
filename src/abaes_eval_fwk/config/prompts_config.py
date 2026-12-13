@@ -48,6 +48,10 @@ SLOTS: dict[str, tuple[frozenset[str], frozenset[str]]] = {
         _COMMON_PLACEHOLDERS | {"criterion_label", "criterion_guidelines"},
         _COMMON_REQUIRED | {"criterion_guidelines"},
     ),
+    "decomposed": (
+        _COMMON_PLACEHOLDERS | {"criteria_guidelines"},
+        _COMMON_REQUIRED | {"criteria_guidelines"},
+    ),
 }
 # Plain text, not templates: the heading above the few-shot examples (`examples_block`) and the
 # grading-step sentence that says what they are for (`examples_comparison_step`). Both are sent
@@ -67,13 +71,14 @@ def placeholders(template: str, slot: str) -> set[str]:
 class PromptsConfig:
     """One grading template per architecture, validated against what the agents supply.
 
-    Neither field has a default here: both are already defaulted in
+    No field has a default here: every template is already defaulted in
     config/config_files/defaults/prompts.yaml, which prompts_config() always merges in before
     construction, so a second Python-side copy of the shipped wording would only drift from it.
     """
 
     holistic: str
     criterion_specialized: str
+    decomposed: str
     examples_heading: str
     examples_step: str
 

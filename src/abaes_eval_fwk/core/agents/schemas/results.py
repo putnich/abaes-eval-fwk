@@ -6,7 +6,7 @@ from __future__ import annotations
 
 from typing import Literal
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, RootModel, field_validator
 
 _CONFIDENCE_DESCRIPTION = (
     "Confidence in this assessment, as a float from 0.0 to 1.0 (not a percentage). "
@@ -58,11 +58,31 @@ _EVIDENCE_GROUNDING_JUSTIFICATION_DESCRIPTION = (
 class GradingResponse(_NormalizesConfidence, BaseModel):
     """Grading calls whose score is being decided now by the FinalAgent."""
 
+    criterion: str = Field(
+        description="The criterion this judgment is for, exactly as headed in the prompt's rubric; "
+        "'holistic' for an overall judgment."
+    )
+    justification: str = Field(description=_JUSTIFICATION_DESCRIPTION)
     score: float = Field(
-        description="The final score, within the official range given in the prompt."
+        description="The score assigned, within the official range given in the prompt."
     )
     confidence: float = Field(ge=0.0, le=1.0, description=_CONFIDENCE_DESCRIPTION)
-    justification: str = Field(description=_JUSTIFICATION_DESCRIPTION)
+
+
+class GradingResponseList(RootModel[list[GradingResponse]]):
+    """Every judgment of one grading call, as a bare list — the one schema all grading
+    agents share. Holistic and specialist calls return exactly one entry, a decomposed
+    call one per rubric criterion; combining decomposed entries is the rubric's
+    criteria_aggregation job, not the model's."""
+
+    root: list[GradingResponse] = Field(
+        min_length=1,
+        description=(
+            "The judgments this call was asked to make, in order, each justified before it "
+            "is scored: exactly one for a holistic or specialist call, one per rubric "
+            "criterion for a decomposed call."
+        ),
+    )
 
 
 class GradingNoScoreResponse(_NormalizesConfidence, BaseModel):

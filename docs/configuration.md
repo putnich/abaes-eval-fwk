@@ -141,8 +141,8 @@ use.
 
 ## prompts
 
-The grading templates sent to the model. There are two slots, `holistic` and
-`criterion_specialized`. A slot you leave out keeps the packaged wording.
+The grading templates sent to the model. There are three grading slots, `holistic`,
+`criterion_specialized`, and `decomposed`. A slot you leave out keeps the packaged wording.
 
 ```yaml
 prompts:
@@ -152,9 +152,10 @@ prompts:
 
 | Placeholders | Available in |
 |---|---|
-| `assignment_type`, `assignment_prompt`, `source_essay`, `student_work`, `score_min`, `score_max`, `examples_block`, `examples_comparison_step`, `source_verification_step`, `brevity_instruction`, `reference_answer`, `reference_comparison_step`, `scale_description` | both |
+| `assignment_type`, `assignment_prompt`, `source_essay`, `student_work`, `score_min`, `score_max`, `examples_block`, `examples_comparison_step`, `source_verification_step`, `brevity_instruction`, `reference_answer`, `reference_comparison_step`, `scale_description` | all three |
 | `rubric_guidelines` | `holistic` |
 | `criterion_label`, `criterion_guidelines` | `criterion_specialized` |
+| `criteria_guidelines` | `decomposed` |
 
 For a short-answer dataset whose rows name a question (see
 [datasets](datasets.md#short-answer-datasets)), `assignment_prompt` is that question's wording and
@@ -231,9 +232,9 @@ names its error columns `First Error`, `Second Error`, and `Delta Error`.
 ```yaml
 experiments:
 - name: rq1-semantic             # unique; letters, digits, _ and -; ≤ 64 chars
-  rq: RQ1                        # RQ1–RQ4; a grouping label
+  rq: RQ1                        # RQ1–RQ4 or RQ2_rd; a grouping label
   model: model_a                 # a profile in models
-  architecture: holistic         # holistic · criterion_specialized · final_agent · non_grading
+  architecture: holistic         # holistic · criterion_specialized · decomposed · final_agent · non_grading
   retrieval: semantic            # name or mapping (see retrieval)
   reasoning: ""                  # "" · 'yes' · 'no' · no_think — quote yes/no
   procedure: none                # none · pool_average · disagreement · review_based · review
@@ -248,7 +249,7 @@ experiments:
 
 | `architecture` | Allowed `procedure` | `reuse` |
 |---|---|---|
-| `holistic`, `criterion_specialized` | `none` | not allowed |
+| `holistic`, `criterion_specialized`, `decomposed_holistic` | `none` | not allowed |
 | `final_agent` | `pool_average`, `disagreement`, `review_based` | `results` ≥ 2; `independent` required except for `pool_average` |
 | `non_grading` | `review` | exactly one `results` file |
 

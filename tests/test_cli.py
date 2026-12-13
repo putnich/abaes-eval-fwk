@@ -325,6 +325,7 @@ def test_live_provider_protocol_with_mock_http():
                                         "name": "GradingResponse",
                                         "arguments": json.dumps(
                                             {
+                                                "criterion": "holistic",
                                                 "score": 3,
                                                 "confidence": 0.8,
                                                 "justification": "Supported by the rubric.",
